@@ -12,6 +12,7 @@ allowed-tools:
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/domain-doc.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/finish.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/handoff.js *)
+  - Bash(node ${CLAUDE_SKILL_DIR}/scripts/headless-run.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/help.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/init.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/jev-hints.js *)

@@ -114,6 +114,9 @@ function validate(config, filePath) {
     if (ship.autoFinish !== undefined && typeof ship.autoFinish !== 'boolean') {
       throw invalid('"ship.autoFinish" must be true or false', filePath);
     }
+    if (ship.maxBudgetUsd !== undefined && !(Number.isFinite(ship.maxBudgetUsd) && ship.maxBudgetUsd > 0)) {
+      throw invalid('"ship.maxBudgetUsd" must be a positive number', filePath);
+    }
   }
   return config;
 }
@@ -245,9 +248,13 @@ function scratchSettings(projectRoot) {
 
 // Ship settings, defaults applied on read (never written). autoFinish: when
 // the last ticket of a session is done, /gps ship runs finish by itself.
+// maxBudgetUsd (no default): the spend cap of each headless child.
 function shipSettings(projectRoot) {
   const ship = (readConfig(projectRoot) || {}).ship || {};
-  return { autoFinish: ship.autoFinish === undefined ? true : ship.autoFinish };
+  return {
+    autoFinish: ship.autoFinish === undefined ? true : ship.autoFinish,
+    ...(ship.maxBudgetUsd !== undefined && { maxBudgetUsd: ship.maxBudgetUsd }),
+  };
 }
 
 // What follows the last ticket, as a script line says it: the chain decision
