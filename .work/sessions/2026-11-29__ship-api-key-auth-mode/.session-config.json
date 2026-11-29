@@ -85,6 +85,30 @@
         "ticket": "01-headless-auth-rules",
         "commit": "a2ec9cd"
       }
+    },
+    {
+      "at": "2026-11-29T13:10:50.710Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-headless-run-script.md",
+        "03-implement/02-headless-run-script/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-headless-run-script"
+      }
+    },
+    {
+      "at": "2026-11-29T13:59:46.882Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-headless-run-script/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-headless-run-script",
+        "commit": "3fb9d56"
+      }
     }
   ],
   "current_phase": "ship",
