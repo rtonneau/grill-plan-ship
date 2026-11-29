@@ -235,7 +235,7 @@ fs.writeFileSync(configFile(shipDir), JSON.stringify({ github: { enabled: false 
 assert.deepStrictEqual(shipSettings(shipDir), { autoFinish: true });
 for (const [bad, re] of [
   [{ ship: { autoFinish: 'yes' } }, /"ship.autoFinish" must be true or false/], [{ ship: { autoFinish: null } }, /"ship.autoFinish"/],
-  [{ ship: { autoFinish: 1 } }, /"ship.autoFinish"/], [{ ship: null }, /"ship" must be an object/],
+  [{ ship: { autoFinish: 1 } }, /"ship.autoFinish"/], [{ ship: { maxBudgetUsd: 'free' } }, /"ship\.maxBudgetUsd"/], [{ ship: null }, /"ship" must be an object/],
   [{ ship: [] }, /"ship" must be an object/], [{ ship: true }, /"ship" must be an object/],
 ]) {
   fs.writeFileSync(configFile(shipDir), JSON.stringify({ github: { enabled: false }, ...bad }));

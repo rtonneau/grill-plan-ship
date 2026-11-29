@@ -52,9 +52,9 @@ The agent states the size it chose: say so if you disagree. `/gps init` is an op
 | `/gps config [--rescan]` | Show GitHub/Jev flags, changelog/release and delegation settings, or rescan flags |
 | `/gps write` | Save the agreed grill or plan to disk (`plan`, `ship` and `auto` do it for you) |
 | `/gps plan` | Save the grill if pending, then draft tickets with model and effort hints |
-| `/gps ship [N] [--inline\|--delegate]` | Save the plan if pending, then implement every remaining ticket and chain `/gps finish` (or only ticket N) |
+| `/gps ship [N] [--inline\|--delegate] [--headless] [--auth <subscription\|api-key>]` | Save the plan if pending, then implement every remaining ticket and chain `/gps finish` (or only ticket N); [headless](#headless-ship-opt-in) only on request |
 | `/gps finish [--review]` | Close the session: changelog fragment, INDEX.md, PR; tracked leftovers require a scoped commit first (`--review`: a read-only review of the whole branch before the PR) |
-| `/gps auto [--delegate\|--inline] [--review] [plan\|ship\|finish]` | Run from the current phase to the target without stopping |
+| `/gps auto [--delegate\|--inline] [--headless] [--auth <mode>] [--review] [plan\|ship\|finish]` | Run from the current phase to the target without stopping |
 | `/gps release [--publish [--version X.Y.Z]]` | Turn the changelog fragments into a version: suggest, bump, tag, push; `--publish` preapproves all of it |
 | `/gps handoff` | Save an in-flight checkpoint before you stop for the day |
 | `/gps help [command\|question]` | Where you are and what to run next, what a command does, or an answer to any question about the workflow |
@@ -128,6 +128,33 @@ The `idea` skill keeps a backlog of future work apart from gps sessions. An Idea
 
 A ticket hint that can't be honored may be dropped with disclosure. An explicit user requirement must be supported by the current host or reported as blocked; it is never silently lowered. Reasoning: [decision 0014](docs/decisions/0014-one-brief-parent-commits.md).
 
+### Headless ship (opt-in)
+
+On Claude Code, ship can run each ticket's implementer, and its reviewer when one is needed, as a separate `claude -p` process. Nothing changes unless you ask:
+
+```text
+/gps ship --headless            # headless, on your Claude Code login
+/gps ship --auth api-key        # headless, billed to Anthropic Console API credits
+GPS_AUTH=api-key                # same, set in the shell that starts the agent; a typed --auth wins
+```
+
+`/gps auto` takes the same flags. A typed `--inline` or `--delegate` wins over `GPS_AUTH`, with a warning; combining it with `--headless` or `--auth` is an error. Each run prints its auth mode before it starts.
+
+| | `subscription` (default) | `api-key` |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | removed from the child | required (clear error when missing), given to the child |
+| The child must report its credential as | `none` | `ANTHROPIC_API_KEY` |
+
+- **Checks.** gps refuses to start when `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` or `CLAUDE_CODE_USE_FOUNDRY` is set, because each overrides both modes. It kills a child whose first message reports another credential, another permission mode or missing role tool limits; one request may already have been sent. `subscription` therefore also refuses a saved Console login or an `apiKeyHelper`.
+- **Only the ticket children are billed to the key.** The session running `/gps ship` authenticates as before. But if you export the key in the shell that starts it, that session and the programs it starts inherit it: Claude Code asks whether to use it in interactive mode.
+- **Commands the child runs can read the key** (tests, build scripts, anything in the project). Claude Code's scrub setting would hide it but disables auto mode. Use `api-key` only on code you trust, with a dedicated Console key that has a spend limit.
+- **Key handling.** gps never puts the key in arguments, never reads it from a file, and redacts it from what it prints and saves. It cannot redact files the child writes itself. gps does not load `.env`; [.env.example](.env.example) documents the variables.
+- **Permissions.** The child cannot ask you anything, so it runs in auto mode, where Claude's classifier allows or denies each action. A denial blocks the ticket. Auto mode depends on the model and account; when the child reports another mode, the run fails.
+- **Spend cap.** None by default. Set `ship.maxBudgetUsd` in `.work/gps-config.json`, or ask for a cap on the run (`--max-budget-usd`). The reported cost is the CLI's estimate, shown on subscription runs too.
+- **Failures** (invalid key, cap reached, timeout after 60 minutes, no final report line) never count as success, never change auth mode and never fall back to a native spawn; the usual recovery rules apply. The redacted output of each run is kept under `.scratch/tests/<session-id>/headless/`.
+
+Reasoning: [decision 0020](docs/decisions/0020-headless-ship-auth.md).
+
 **Sequential by design.** Only one implementation writer is live at a time: tickets build on each other and share the working tree and session state. All writers stop during independent review; the parent records the fixed review base and pre-existing changes in the log.
 
 **Recovery.** The parent records findings and permits one correction/recovery pass, inline or through a fresh implementer, followed by verification and fresh review when required. Unresolved findings, verification gaps or decisions needing you block through `ticket-block.js`, with the work preserved. Rerunning `/gps ship` resumes the same log, base and attempt count on either host; an exhausted loop needs new evidence or a resolved blocker. Permission denials stop both roles and parent without retrying through another tool. Each ticket's `commit-log.md` holds test results, findings and parent dispositions; scripts fill its commit and time spent.
@@ -196,9 +223,10 @@ Every script in `skills/gps/scripts/` follows the same rules (see `scripts/lib/c
 | `write-prepare.js` | name the pending phase and print the payload skeleton to fill |
 | `write-apply.js` | validate the payload and write resume.md or plan.md + tickets (creates the branch / files the issue on GitHub) |
 | `plan.js` | start the plan phase |
-| `ticket-queue.js` | the tickets, their state, and model and effort hints |
+| `ticket-queue.js` | the tickets, their state, and model and effort hints; checks a headless opt-in before any ticket starts |
 | `ticket-start.js` | prepare a ticket's workspace (next pending one by default); `--mode` records the ship mode |
 | `dispatch-prompt.js` | shared role brief (implementer, reviewer, branch reviewer, plan checker, scout), fixed review base, and host spawn/result guidance |
+| `headless-run.js` | run a ticket implementer or reviewer as `claude -p`, check its credential, permission mode and tool limits, and report |
 | `ticket-complete.js` | commit the given files, mark the ticket Done, fill its log |
 | `ticket-block.js` | record why a ticket can't be finished |
 | `changelog-prepare.js` | `/gps finish` step 1: the session's commits, bump floor and payload path for its CHANGELOG entry |
@@ -249,12 +277,14 @@ One checkout runs one session at a time. To run several on the same repository, 
 
 gps has no server and no telemetry. Everything it does runs on your machine, through the scripts in `skills/gps/scripts/` (plain, readable Node.js with no dependencies):
 
-- **Commands it runs:** `node` for its own scripts, which the skill pre-approves in Claude Code one by one in `allowed-tools` (`Bash(node ${CLAUDE_SKILL_DIR}/scripts/<name>.js *)` for each script in `skills/gps/scripts/`) so they run without a permission prompt; nothing else is pre-approved by the skill. The `idea` skill, shipped in the same plugin, pre-approves its own six scripts in `skills/idea/scripts/` the same way, under its own `SKILL.md`. Codex applies its own configured sandbox and approval rules. The scripts call `git` and, on GitHub projects, `gh`, always with an argument list, never through a shell.
+- **Commands it runs:** `node` for its own scripts, which the skill pre-approves in Claude Code one by one in `allowed-tools` (`Bash(node ${CLAUDE_SKILL_DIR}/scripts/<name>.js *)` for each script in `skills/gps/scripts/`) so they run without a permission prompt; nothing else is pre-approved by the skill. The `idea` skill, shipped in the same plugin, pre-approves its own six scripts in `skills/idea/scripts/` the same way, under its own `SKILL.md`. Codex applies its own configured sandbox and approval rules. The scripts call `git` and, on GitHub projects, `gh`, always with an argument list, never through a shell. Only on an opted-in [headless ship](#headless-ship-opt-in), `headless-run.js` also starts `claude -p` the same way (`GPS_CLAUDE_BIN` names another executable) and, to stop it on Windows, `taskkill`.
 - **Files it writes:** session files under `.work/` and run artifacts under `.scratch/` in your project, a line in the project's `.gitignore` (`.scratch/`), the changelog fragment `.work/changelog/<session-id>.md` at `/gps finish`, the CHANGELOG and the version files (such as `package.json`) at `/gps release`, which also deletes the fragments, and a temporary file for each pull request, issue or GitHub Release body (deleted right after, except a release's notes file when `gh release create` fails: the by-hand command uses it). The `idea` skill writes each Idea as one file under `.work/idea/` (Project scope) or your configured Global repo's `.work/idea/global/` (Global scope), and keeps which repo that is in `~/.gps/idea-config.json`.
 - **Local recovery:** finish checkpoints and pending commit-scope checks live in the worktree's Git-private directory (non-Git finish uses `.scratch/`). These records are not published or copied by cloning.
-- **Files it reads:** the project it runs in (its files and git history), gps's own scripts and templates, and a file a command is explicitly given, such as the review for `/gps scout --from`. Other than the `idea` skill's `~/.gps/idea-config.json`, it does not read host transcripts or your home directory. Jev reads TYPESAFE_API_KEY from the environment to authenticate its optional request.
+- **Files it reads:** the project it runs in (its files and git history), gps's own scripts and templates, and a file a command is explicitly given, such as the review for `/gps scout --from`. Other than the `idea` skill's `~/.gps/idea-config.json`, it does not read host transcripts or your home directory. Jev reads TYPESAFE_API_KEY from the environment to authenticate its optional request. A headless ship reads GPS_AUTH and, in auth mode `api-key` only, hands ANTHROPIC_API_KEY to its `claude -p` child; plain ship reads GPS_AUTH and never the key. It saves the child's redacted output under `.scratch/`.
 - **Commits it makes:** one commit per ticket with only the files you name, the `chore(gps)` session-record commits described above, the `chore(release): X.Y.Z` commit (CHANGELOG, version files and fragment deletions) and its annotated tag `vX.Y.Z` at `/gps release`, and the `chore(gps): set up gps` commit of `/gps init --apply`. Partially staged ticket files require review first. The `idea` skill adds one `idea(<slug>): <action>` commit per saved Idea, in the project you ran it from or in your configured Global repo, and never pushes it.
 - **What leaves your machine** (with your own git and gh credentials): with any `origin`, at `/gps release` only, `git fetch` of the base branch before a cut, `git push` of the release commit and tag at `/gps release --push` (after your yes) or `--publish` (your preapproval) and `git ls-remote`, which only reads. On GitHub projects only: `git push` of the session branch and `gh pr create` at `/gps finish`; `gh release create` at `/gps release --push` or `--publish` when `release.githubRelease` allows it; `gh issue create`, `gh issue comment` and `gh issue close` for `/gps start --issue` sessions; and `gh auth status`, `gh pr list`, `gh issue view` and `gh release view`, which only read.
+
+A **headless ship** sends the role brief, and whatever the child reads while working, to Anthropic through your `claude` CLI, under your login or your API key according to its auth mode.
 
 Optional **Jev** sends drafted ticket names and complete bodies plus classification instructions to TypeSafe at `https://api.typesafe.ai/v1/systemone`, authenticated by `TYPESAFE_API_KEY`. It starts disabled. `/gps config --enable-jev` explicitly authorizes that transmission and records `jev.enabled: true` and `jev.consent: true`; older auto-enabled settings need this one-time consent. Key detection and rescans cannot grant consent. Set `jev.enabled` to `false` to stop requests, or `jev.consent` to `false` to revoke authorization. Ticket bodies may include project details or code. We make no TypeSafe retention or training guarantees. Conversation policies belong to the selected host (Anthropic for Claude Code, OpenAI for Codex). See [PRIVACY.md](PRIVACY.md).
 

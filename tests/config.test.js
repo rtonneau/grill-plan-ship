@@ -116,6 +116,18 @@ assert.deepStrictEqual(h.json(root, 'config.js').ship, { autoFinish: false });
 fs.writeFileSync(file, JSON.stringify({ version: 1, github: { enabled: false, detected_at: '2026-01-01T00:00:00.000Z' }, ship: { autoFinish: 'no' } }));
 h.assertFails(h.run(root, 'config.js'), 1, /"ship.autoFinish" must be true or false/);
 
+// ship.maxBudgetUsd: no default, shown when set, invalid refused.
+const github = { enabled: false, detected_at: '2026-01-01T00:00:00.000Z' };
+fs.writeFileSync(file, JSON.stringify({ version: 1, github }));
+assert.match(h.ok(root, 'config.js').out, /ship\.maxBudgetUsd = none/);
+fs.writeFileSync(file, JSON.stringify({ version: 1, github, ship: { maxBudgetUsd: 2.5 } }));
+assert.match(h.ok(root, 'config.js').out, /ship\.maxBudgetUsd = 2\.5/);
+assert.deepStrictEqual(h.json(root, 'config.js').ship, { autoFinish: true, maxBudgetUsd: 2.5 });
+for (const bad of [0, -1, '2', null]) {
+  fs.writeFileSync(file, JSON.stringify({ version: 1, github, ship: { maxBudgetUsd: bad } }));
+  h.assertFails(h.run(root, 'config.js'), 1, /"ship\.maxBudgetUsd" must be a positive number/);
+}
+
 fs.writeFileSync(file, '{"github": {}}');
 h.assertFails(h.run(root, 'config.js'), 1, /"github\.enabled" must be true or false/);
 

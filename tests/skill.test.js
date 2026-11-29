@@ -35,6 +35,8 @@ assert.match(skill, /in Claude Code `node \$\{CLAUDE_SKILL_DIR\}\/scripts\/<name
 assert.match(skill, /Remove `\/gps` or `\$gps` and the subcommand/);
 assert.match(skill, /`\$gps config --rescan` runs `config\.js --rescan`/);
 assert.match(refs.ship, /--host <claude\|codex>/);
+assert.match(refs.ship, /only when the queue printed `Headless ship:`/);
+assert.match(refs.ship, /Never fall back to another auth mode/);
 // The scripts are pre-approved under the same path the router gives them.
 // Pre-approved: exactly one rule per script (the directory's review asks for the
 // exact commands, not a wildcard over scripts/), each matching it with or without arguments.
@@ -67,7 +69,7 @@ for (const name of scripts) assert.ok(named.has(name), `no reference uses ${name
 const expected = {
   scout: ['scout-merge.js'], start: ['start.js', 'domain-doc.js'], status: ['status.js', 'set-current.js'], clean: ['clean.js'],
   config: ['config.js'], write: ['write-prepare.js', 'write-apply.js'], plan: ['write-prepare.js', 'plan.js', 'jev-hints.js'],
-  ship: ['write-prepare.js', 'ticket-queue.js', 'ticket-start.js', 'dispatch-prompt.js', 'ticket-complete.js', 'ticket-block.js'],
+  ship: ['write-prepare.js', 'ticket-queue.js', 'ticket-start.js', 'dispatch-prompt.js', 'headless-run.js', 'ticket-complete.js', 'ticket-block.js'],
   finish: ['changelog-prepare.js', 'changelog-apply.js', 'finish.js', 'set-current.js'], auto: ['auto-route.js'], handoff: ['handoff.js'],
   help: ['help.js', 'status.js'], init: ['init.js'], release: ['release.js'],
 };
