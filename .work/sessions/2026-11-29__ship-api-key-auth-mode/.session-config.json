@@ -109,6 +109,30 @@
         "ticket": "02-headless-run-script",
         "commit": "3fb9d56"
       }
+    },
+    {
+      "at": "2026-11-29T13:59:48.582Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-ship-headless-opt-in.md",
+        "03-implement/03-ship-headless-opt-in/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-ship-headless-opt-in"
+      }
+    },
+    {
+      "at": "2026-11-29T14:15:46.566Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/03-ship-headless-opt-in/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-ship-headless-opt-in",
+        "commit": "6925081"
+      }
     }
   ],
   "current_phase": "ship",
