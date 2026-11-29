@@ -133,9 +133,33 @@
         "ticket": "03-ship-headless-opt-in",
         "commit": "6925081"
       }
+    },
+    {
+      "at": "2026-11-29T14:15:47.902Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/04-docs-and-evidence.md",
+        "03-implement/04-docs-and-evidence/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-docs-and-evidence"
+      }
+    },
+    {
+      "at": "2026-11-29T14:26:05.025Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/04-docs-and-evidence/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-docs-and-evidence",
+        "commit": "7283939"
+      }
     }
   ],
-  "current_phase": "ship",
+  "current_phase": "finish-pending",
   "git": {
     "branch": "feat/headless-ship",
     "base_branch": "feat/role-agent-definitions",
