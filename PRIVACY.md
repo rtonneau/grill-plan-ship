@@ -19,6 +19,8 @@ The plugin contains no analytics, tracking or update checks and sends no data to
 
 Git and GitHub traffic uses the `origin` your project already uses. Optional Jev traffic goes to TypeSafe as described below.
 
+Only when you opt in to a headless ship (`--headless`, `--auth` or `GPS_AUTH=api-key`), gps starts your `claude` CLI as a child process. The role brief, and whatever the child reads while it works, go to Anthropic (or your configured API endpoint) as in any Claude Code run. In auth mode `api-key`, gps passes `ANTHROPIC_API_KEY` from your environment to that child to authenticate it. A key you export in your shell is also inherited, as any environment variable is, by the agent session and by the other programs it starts, including the `git` commands gps runs; gps does not read or send it there. Commands the child runs can read it. gps never reads the key from a file, never writes it, and redacts it from the child's output, which it keeps under `.scratch/` in your project. In auth mode `subscription`, the key is removed from the child's environment.
+
 With any `origin` (GitHub or not), at `/gps release` only:
 
 - `git fetch` of the base branch before a release is cut, to check it is up to date;
