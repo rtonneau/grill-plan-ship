@@ -1,6 +1,6 @@
 const assert = require('assert');
 const {
-  KEY_VAR, SCRUB_VAR, OVERRIDING_VARS, EXPECTED_SOURCE,
+  KEY_VAR, OVERRIDING_VARS, EXPECTED_SOURCE,
   resolveAuthMode, resolveOptIn, preflight, childEnv, keyToRedact, redact,
 } = require('../../skills/gps/scripts/lib/headless-auth');
 const { GpsError, UsageError } = require('../../skills/gps/scripts/lib/guard');
@@ -64,14 +64,14 @@ for (const name of OVERRIDING_VARS) {
 }
 assert.throws(() => preflight('subscription', { anthropic_auth_token: 'x' }, 'win32'), /ANTHROPIC_AUTH_TOKEN/);
 
-// Child environment: a copy; only api-key mode gets the key and the scrub switch.
+// Child environment: a copy; only api-key mode gets the key.
 const parent = { PATH: '/bin', [KEY_VAR]: KEY, GPS_AUTH: 'api-key' };
 const before = { ...parent };
 assert.deepStrictEqual(childEnv('subscription', parent, 'linux'), { PATH: '/bin' });
-assert.deepStrictEqual(childEnv('api-key', parent, 'linux'), { PATH: '/bin', [KEY_VAR]: KEY, [SCRUB_VAR]: '1' });
+assert.deepStrictEqual(childEnv('api-key', parent, 'linux'), { PATH: '/bin', [KEY_VAR]: KEY });
 assert.deepStrictEqual(parent, before, 'the parent environment is untouched');
 assert.deepStrictEqual(childEnv('subscription', { Anthropic_Api_Key: KEY, Gps_Auth: 'subscription' }, 'win32'), {});
-assert.deepStrictEqual(childEnv('api-key', { anthropic_api_key: KEY }, 'win32'), { [KEY_VAR]: KEY, [SCRUB_VAR]: '1' });
+assert.deepStrictEqual(childEnv('api-key', { anthropic_api_key: KEY }, 'win32'), { [KEY_VAR]: KEY });
 assert.throws(() => childEnv('api-key', {}, 'linux'), /needs ANTHROPIC_API_KEY/);
 
 assert.deepStrictEqual(EXPECTED_SOURCE, { subscription: 'none', 'api-key': 'ANTHROPIC_API_KEY' });

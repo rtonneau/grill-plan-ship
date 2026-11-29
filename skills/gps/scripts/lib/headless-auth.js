@@ -9,7 +9,6 @@ const { GpsError, UsageError } = require('./guard');
 const AUTH_MODES = Object.freeze(['subscription', 'api-key']);
 const KEY_VAR = 'ANTHROPIC_API_KEY';
 const MODE_VAR = 'GPS_AUTH';
-const SCRUB_VAR = 'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB';
 // Each outranks ANTHROPIC_API_KEY and the login in Claude Code, so the printed
 // auth mode would be false.
 const OVERRIDING_VARS = Object.freeze(['ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY']);
@@ -65,8 +64,9 @@ function preflight(auth, env, platform = process.platform) {
   }
 }
 
-// A copy of `env` for the child. Only api-key mode hands it the key, and asks
-// Claude Code to scrub credentials from the commands the child runs.
+// A copy of `env` for the child; only api-key mode hands it the key. The commands
+// the child runs can read it: CLAUDE_CODE_SUBPROCESS_ENV_SCRUB would hide it but
+// forces permission mode default, which rules out auto mode (decision 0020).
 function childEnv(auth, env, platform = process.platform) {
   preflight(auth, env, platform);
   const child = { ...env };
@@ -74,10 +74,7 @@ function childEnv(auth, env, platform = process.platform) {
   for (const name of [KEY_VAR, MODE_VAR]) {
     for (const found of matchingKeys(child, name, platform)) delete child[found];
   }
-  if (auth === 'api-key') {
-    child[KEY_VAR] = key;
-    child[SCRUB_VAR] = '1';
-  }
+  if (auth === 'api-key') child[KEY_VAR] = key;
   return child;
 }
 
@@ -91,6 +88,6 @@ function redact(text, key) {
 }
 
 module.exports = {
-  AUTH_MODES, KEY_VAR, MODE_VAR, SCRUB_VAR, OVERRIDING_VARS, EXPECTED_SOURCE,
+  AUTH_MODES, KEY_VAR, MODE_VAR, OVERRIDING_VARS, EXPECTED_SOURCE,
   resolveAuthMode, resolveOptIn, preflight, childEnv, keyToRedact, redact,
 };
