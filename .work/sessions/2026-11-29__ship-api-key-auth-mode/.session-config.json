@@ -1,0 +1,73 @@
+{
+  "session_id": "2026-11-29__ship-api-key-auth-mode",
+  "feature_name": "ship-api-key-auth-mode",
+  "scratch_dir": ".scratch/tests/2026-11-29__ship-api-key-auth-mode",
+  "created_at": "2026-11-29T12:29:21.384Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2026-11-29T12:29:21.384Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-11-29T13:03:38.779Z",
+      "event": "auto_started",
+      "phase": "grill",
+      "detail": {
+        "target": "finish",
+        "steps": "write:grill → plan → write:plan → ship → finish"
+      }
+    },
+    {
+      "at": "2026-11-29T13:03:57.273Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-11-29T13:03:57.456Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2026-11-29T13:05:36.676Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "feat/headless-ship",
+        "base": "feat/role-agent-definitions"
+      }
+    },
+    {
+      "at": "2026-11-29T13:05:36.699Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-headless-auth-rules.md",
+        "02-plan/tickets/02-headless-run-script.md",
+        "02-plan/tickets/03-ship-headless-opt-in.md",
+        "02-plan/tickets/04-docs-and-evidence.md"
+      ],
+      "detail": {
+        "tickets": 4
+      }
+    }
+  ],
+  "current_phase": "ship",
+  "git": {
+    "branch": "feat/headless-ship",
+    "base_branch": "feat/role-agent-definitions",
+    "branch_created_at": "2026-11-29T13:05:36.676Z",
+    "pr_url": null
+  }
+}
