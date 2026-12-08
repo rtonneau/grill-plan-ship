@@ -69,6 +69,10 @@ assert.match(res.err, /⚠️ {2}--review ignored/);
 assert.doesNotMatch(res.out, /Branch review/);
 assert.strictEqual(autoEvents().pop().detail.review, undefined);
 
+res = h.ok(root, 'auto-route.js', ['plan', '--headless']);
+assert.match(res.err, /--headless ignored: this route has no ship step/);
+assert.doesNotMatch(res.out, /Headless/);
+
 // Later phases start later; a finished session is refused.
 h.writeGrill(root);
 assert.deepStrictEqual(h.json(root, 'auto-route.js').steps, ['plan', 'write:plan', 'ship', 'finish']);
@@ -78,5 +82,21 @@ h.writeGrill(root);
 h.writePlan(root, ['a']);
 assert.deepStrictEqual(h.json(root, 'auto-route.js').steps, ['ship', 'finish']);
 h.assertFails(h.run(root, 'auto-route.js', ['plan']), 1, /Target "plan" is already done/);
+
+// --headless and --auth reach the ship step as typed; the environment is not read here.
+{
+  const clean = { GPS_AUTH: '', ANTHROPIC_API_KEY: '' };
+  const routed = h.ok(root, 'auto-route.js', ['--auth', 'api-key'], clean);
+  assert.match(routed.out, /Headless ship: requested; pass --auth api-key to ticket-queue\.js\./);
+  assert.strictEqual(autoEvents().pop().detail.headless, '--auth api-key');
+  assert.deepStrictEqual(h.json(root, 'auto-route.js', ['--headless', '--auth', 'subscription'], clean).headless, { flags: '--headless --auth subscription' });
+  const without = h.ok(root, 'auto-route.js', [], { GPS_AUTH: 'api-key' });
+  assert.doesNotMatch(without.out, /Headless/);
+  const recorded = autoEvents().length;
+  h.assertFails(h.run(root, 'auto-route.js', ['--inline', '--headless'], clean), 2, /--inline cannot be combined/);
+  h.assertFails(h.run(root, 'auto-route.js', ['--delegate', '--auth', 'api-key'], clean), 2, /cannot be combined/);
+  h.assertFails(h.run(root, 'auto-route.js', ['--auth', 'nope'], clean), 2, /--auth must be one of/);
+  assert.strictEqual(autoEvents().length, recorded);
+}
 
 h.done('auto-route.test.js');

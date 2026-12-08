@@ -7,7 +7,8 @@
  * config.js --enable-jev [--json]    authorize ticket transmission to TypeSafe
  *
  * Also shows (read-only) changelog.enabled, release.versionFiles,
- * release.githubRelease, release.postBump, scratch.cleanupOnFinish, scratch.extraDirs and ship.autoFinish.
+ * release.githubRelease, release.postBump, scratch.cleanupOnFinish, scratch.extraDirs, ship.autoFinish
+ * and ship.maxBudgetUsd.
  *
  * /gps config. Bare config.js is read-only (it only creates a missing
  * file). Claude runs --rescan --apply only after the user confirmed the
@@ -73,6 +74,7 @@ main({
       `scratch.cleanupOnFinish = ${scratch.cleanupOnFinish}`,
       `scratch.extraDirs = ${scratch.extraDirs.length ? scratch.extraDirs.join(', ') : 'none'}`,
       `ship.autoFinish = ${ship.autoFinish}`,
+      `ship.maxBudgetUsd = ${ship.maxBudgetUsd || 'none (no spend cap on headless runs)'}`,
     ];
     const codex = delegation && delegation.codex;
     const pins = TICKET_MODELS.map((tier) => [tier, pinnedCodexModel(tier, config)]).filter(([, pin]) => pin);

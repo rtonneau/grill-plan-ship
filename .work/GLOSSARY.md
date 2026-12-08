@@ -54,3 +54,11 @@ _Avoid_: agent type, persona
 **Agent definition**:
 A Claude plugin file under `agents/` that binds a role to enforced tool limits; its body only points at the brief in the prompt. Codex has none and receives the brief alone.
 _Avoid_: agent (alone), subagent file
+
+**Headless run**:
+A gps child that runs as its own `claude -p` process, started by a script, instead of through the host's native spawn tool.
+_Avoid_: headless dispatch, subprocess agent
+
+**Auth mode**:
+Which credential a headless run must use: `subscription` (the Claude Code login, the default) or `api-key` (`ANTHROPIC_API_KEY`, billed to Console credits). Native spawns and inline work have none.
+_Avoid_: billing mode

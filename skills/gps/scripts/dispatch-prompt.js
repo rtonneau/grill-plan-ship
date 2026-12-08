@@ -15,30 +15,16 @@
  * --effort overrides low, medium, high, xhigh or inherit (no max). Read-only.
  */
 
-const fs = require('fs');
-const path = require('path');
 const { main } = require('./lib/cli');
 const { resolveSession } = require('./lib/session-store');
-const { findTicketByNumber } = require('./lib/ticket-lookup');
+const { buildPrompt, subject, scratchDirOf, assertReviewBase } = require('./lib/role-brief');
 const { TICKET_MODELS, TICKET_EFFORTS } = require('./lib/ticket-queue');
 const { MAX_EFFORT_REASON } = require('./lib/ticket-model');
-const { GpsError, UsageError } = require('./lib/guard');
+const { UsageError } = require('./lib/guard');
 const { readConfig } = require('./lib/project-config');
 const { ROLES, buildDispatch } = require('./lib/host-dispatch');
-const { loadTemplate, renderTemplate } = require('./lib/templates');
-const { commitExists } = require('./lib/git');
-const { PAYLOAD_FILENAME } = require('./lib/write-payload');
 
 const SHA = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
-
-// Ticket roles open with the ticket header, the scout with its area, others with the
-// session header; the rules every role shares follow, then the role's own brief.
-function buildPrompt(role, vars) {
-  const spec = ROLES[role];
-  const context = loadTemplate((spec.ticket && 'role-context.md') || (spec.noSession && 'role-scout-context.md') || 'role-session-context.md');
-  const text = `${context}${loadTemplate('role-rules.md')}\n${loadTemplate(`role-${role}.md`)}`;
-  return renderTemplate(text, { role, ...vars }).trimEnd();
-}
 
 function checkArgs([arg], options) {
   const role = options.role || 'implementer';
@@ -77,26 +63,6 @@ function sessionFiles(role, sessionDir) {
   return [resume, `- Plan: ${path.join(sessionDir, '02-plan', 'plan.md')}`, `- Tickets: ${path.join(sessionDir, '02-plan', 'tickets')}`].join('\n');
 }
 
-// What the brief is about, one ticket or the whole session: label, id, hints and template slots.
-function subject(role, spec, arg, sessionId, sessionDir) {
-  if (!spec.ticket) {
-    return {
-      label: `session ${sessionId}`, id: sessionId, name: sessionId, task: `gps_${spec.task}`, model: 'inherit', effort: 'inherit',
-      vars: { sessionId, sessionFiles: sessionFiles(role, sessionDir) },
-    };
-  }
-  const ticket = findTicketByNumber(sessionDir, Number(arg));
-  if (ticket.done) throw new GpsError(`Ticket ${ticket.num} (${ticket.slug}) is already Done.`, 'Run ticket-start.js for the next ticket.');
-  if (!fs.existsSync(ticket.commitLogPath)) {
-    throw new GpsError(`Ticket ${ticket.num} (${ticket.slug}) has no workspace yet.`, `Run ticket-start.js ${Number(ticket.num)} first.`);
-  }
-  return {
-    label: `ticket ${ticket.num} (${ticket.slug})`, id: `${ticket.num}-${ticket.slug}`, name: `${ticket.num} ${ticket.slug}`,
-    task: `gps_${spec.task}_${ticket.num}`, model: ticket.model, effort: ticket.effort,
-    vars: { number: ticket.num, slug: ticket.slug, ticketPath: ticket.ticketPath, commitLogPath: ticket.commitLogPath },
-  };
-}
-
 // The scout explores one architecture area, with no session: its task name carries
 // the area so several explorers can run side by side.
 function scoutSubject(spec, area, direction) {
@@ -120,11 +86,9 @@ main({
     } else {
       const { sessionId, sessionDir, config } = resolveSession(projectRoot);
       about = subject(role, spec, arg, sessionId, sessionDir);
-      scratchDir = config.scratch_dir || `.scratch/tests/${sessionId}`;
+      scratchDir = scratchDirOf(sessionId, config);
     }
-    if (spec.base && !commitExists(projectRoot, base)) {
-      throw new GpsError(`Review base ${base} is not an available commit.`, 'Use the base recorded before implementation; do not substitute a moving ref.');
-    }
+    if (spec.base) assertReviewBase(projectRoot, base);
 
     const model = options.model || about.model;
     const effort = options.effort || about.effort;

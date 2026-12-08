@@ -4,6 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const h = require('./helpers');
 
+// Headless opt-in comes from the environment too: keep the caller's out.
+for (const name of ['GPS_AUTH', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY']) delete process.env[name];
+
 const root = h.gitProject();
 h.ok(root, 'start.js', ['queue']);
 
@@ -79,6 +82,41 @@ h.assertFails(h.run(root, 'ticket-queue.js', ['1']), 2);
   out = h.ok(r, 'ticket-queue.js');
   assert.match(out.err, /Ticket 02-b: unknown effort "max", using inherit \(gps effort hints stop at xhigh/);
   assert.match(out.out, /- 02 b — pending — model inherit, effort inherit/);
+}
+
+// Headless opt-in (decision 0020). Without it nothing changes, whatever key is around.
+{
+  const KEY = 'sk-ant-api03-SENTINEL-not-a-real-key';
+  const queue = (args = [], env = {}) => h.run(root, 'ticket-queue.js', args, env);
+  const plain = queue();
+  assert.strictEqual(plain.code, 0, plain.err);
+  for (const [args, env] of [
+    [[], { ANTHROPIC_API_KEY: KEY }], [[], { GPS_AUTH: 'subscription', ANTHROPIC_AUTH_TOKEN: 'x' }],
+    [['--host', 'claude'], {}], [['--host', 'codex'], {}], [['--inline'], {}], [['--delegate'], {}],
+  ]) {
+    const same = queue(args, env);
+    assert.deepStrictEqual([same.code, same.out, same.err], [0, plain.out, plain.err], args.join(' '));
+  }
+  assert.ok(!('headless' in h.json(root, 'ticket-queue.js', [], { ANTHROPIC_API_KEY: KEY })));
+
+  assert.match(queue(['--headless']).out, /Headless ship: auth mode subscription\. Run each ticket with headless-run\.js --auth subscription/);
+  for (const [args, env] of [[['--auth', 'api-key'], {}], [[], { GPS_AUTH: 'api-key' }]]) {
+    const on = queue(args, { ...env, ANTHROPIC_API_KEY: KEY });
+    assert.match(on.out, /Headless ship: auth mode api-key\./);
+    assert.ok(!(on.out + on.err).includes(KEY));
+    h.assertFails(queue(args, env), 1, /needs ANTHROPIC_API_KEY/);
+    h.assertFails(queue([...args, '--host', 'codex'], { ...env, ANTHROPIC_API_KEY: KEY }), 1, /not supported on Codex/);
+  }
+  assert.deepStrictEqual(h.json(root, 'ticket-queue.js', ['--headless']).headless, { auth: 'subscription' });
+  h.assertFails(queue(['--headless'], { CLAUDE_CODE_USE_BEDROCK: '1' }), 1, /CLAUDE_CODE_USE_BEDROCK is set/);
+  const typed = queue(['--inline'], { GPS_AUTH: 'api-key' });
+  assert.deepStrictEqual([typed.code, typed.out], [0, plain.out]);
+  assert.match(typed.err, /GPS_AUTH=api-key ignored: the typed --inline wins/);
+  h.assertFails(queue(['--inline', '--headless']), 2, /--inline cannot be combined/);
+  h.assertFails(queue(['--delegate', '--auth', 'subscription']), 2, /--delegate cannot be combined/);
+  h.assertFails(queue(['--auth', 'oauth']), 2, /--auth must be one of/);
+  h.assertFails(queue([], { GPS_AUTH: 'yes' }), 2, /GPS_AUTH must be one of/);
+  h.assertFails(queue(['--host', 'other']), 2, /--host/);
 }
 
 h.done('ticket-queue.test.js');

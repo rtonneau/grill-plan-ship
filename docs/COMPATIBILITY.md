@@ -1,5 +1,23 @@
 # Compatibility and validation
 
+## Headless ship — 2026-11-29
+
+Windows 11, Claude Code 2.1.332, Node 22.14.0. **Live** runs used the normal Claude Code login with `haiku` (and `sonnet` for one probe), a disposable repository, and fake keys only.
+
+| Check | Evidence and result |
+|---|---|
+| Credential source in the init message | **PASS (Live):** `apiKeySource` was `none` on the login and `ANTHROPIC_API_KEY` with a key in the environment. The docs name the field but not its values. |
+| Implementer through `headless-run.js` | **PASS (Live):** auto mode, no denials; created the file, ran the check, filled the log, ended `READY`. |
+| Reviewer through `headless-run.js` | **PASS (Live):** read-only tool limits in force; reported findings and ended `REVIEWED`. |
+| `--agent` with `--plugin-dir` | **PASS (Live):** the reviewer had no Edit, Write or Agent; the implementer no Agent. The headless system prompt names the Agent SDK with or without `--agent`. As with native agents, Bash can still write (see below). |
+| Fake key through `headless-run.js` | **PASS (Live):** `Invalid API key`, exit 1, $0, the key in no file of the repository. |
+| Key visibility to the child's commands | **Live**, against a local stand-in for the Messages API with a fake key, not Anthropic: by default the child's Bash saw `ANTHROPIC_API_KEY`. With `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` it did not, but the CLI forced permission mode `default` ("allowed_non_write_users hardening"). gps therefore does not set it (decision 0020). |
+| Headless auto mode | **PASS (Live):** reported as `auto` with `haiku` and `sonnet` on this account; other models and accounts not tested. |
+| A successful run billed to a real API key | **NOT TESTED:** no real key was used. The stand-in run above reported `ANTHROPIC_API_KEY`, sent it as `x-api-key` and succeeded. |
+| Refusals, redaction, kill on mismatch, timeout, failures, opt-in rules | **PASS (Fixture):** stub `claude` that echoes the key on every channel; unchanged `ticket-queue.js` output without opt-in. |
+| A whole agent-driven `/gps ship --headless` | **NOT TESTED:** the scripts ran live; the steps in `references/ship.md` are instructions. |
+| Linux, macOS, Codex | **NOT TESTED** live; headless ship is refused on Codex. |
+
 ## Role agent definitions — 2026-11-27
 
 Windows 11, Claude Code 2.1.332, Node 25.6.1. Disposable git repository under the session's scratch dir; `claude -p --model haiku --permission-mode bypassPermissions`, chosen so host permissions could not explain a refused tool, only the agent's own limits.
