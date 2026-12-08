@@ -62,3 +62,15 @@ _Avoid_: headless dispatch, subprocess agent
 **Auth mode**:
 Which credential a headless run must use: `subscription` (the Claude Code login, the default) or `api-key` (`ANTHROPIC_API_KEY`, billed to Console credits). Native spawns and inline work have none.
 _Avoid_: billing mode
+
+**Work size**:
+How much process a session gets, judged by the agent at `/gps start` and written on the resume's `**Size:**` line: `Small`, `Standard` or `High-risk` (decision 0013).
+_Avoid_: complexity, tier (a tier is a model class)
+
+**Review policy**:
+The project's `review` setting in `.work/gps-config.json`, one value per review point: `review.ticket` (`risk`|`strict`|`off`), `review.plan` (`auto`|`always`|`off`), `review.branch` (`typed`|`risk`|`always`). A typed flag or an explicit user requirement overrides it.
+_Avoid_: review mode, review level
+
+**Fuzz seed**:
+The number that fixes the random inputs of a fuzz test run, printed by every run so a failure replays exactly.
+_Avoid_: random seed (alone)
