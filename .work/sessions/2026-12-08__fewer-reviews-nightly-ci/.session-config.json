@@ -86,6 +86,30 @@
         "ticket": "01-review-policy-config",
         "commit": "1ee51c5"
       }
+    },
+    {
+      "at": "2026-12-08T16:35:01.041Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-policy-lines-and-size.md",
+        "03-implement/02-policy-lines-and-size/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-policy-lines-and-size"
+      }
+    },
+    {
+      "at": "2026-12-08T16:48:44.413Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-policy-lines-and-size/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-policy-lines-and-size",
+        "commit": "d6bdea1"
+      }
     }
   ],
   "current_phase": "ship",
