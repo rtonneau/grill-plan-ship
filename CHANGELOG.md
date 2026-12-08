@@ -2,6 +2,13 @@
 
 All notable changes to grill-plan-ship. Versions follow [semantic versioning](https://semver.org/).
 
+## 4.2.1 (2026-12-08)
+
+- New `review` settings in `.work/gps-config.json` set how much independent review a session runs: `review.ticket` (`risk`, `strict`, `off`), `review.plan` (`auto`, `always`, `off`) and `review.branch` (`typed`, `risk`, `always`). `/gps config` shows them, and `/gps ship`, `/gps plan` and `/gps auto` print the value in effect.
+- Fewer ticket reviews by default: a delegated ticket gets an independent reviewer only when it touches security, migrations or a public API, or when no automated check was seen passing. Set `review.ticket: strict` to keep the previous behavior.
+- The grill resume now records the session's size (`**Size:** Small, Standard or High-risk`), so later commands can tell High-risk work apart.
+- Fixed: a version with more digits than a safe integer was accepted and then written back wrong; a changelog fragment reason containing a Unicode line separator was silently dropped.
+
 ## 4.2.0 (2026-12-08)
 
 - On Claude Code, gps children now run as plugin agents (`grill-plan-ship:gps-<role>`): reviewers and other read-only roles can't use Edit, Write or NotebookEdit, and no child can delegate further. Shell writes are still forbidden only by the brief. Without the plugin loaded, gps falls back to `general-purpose` and says so.
