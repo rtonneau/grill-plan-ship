@@ -158,9 +158,33 @@
         "ticket": "04-seeded-fuzz-tests",
         "commit": "0c02c4e"
       }
+    },
+    {
+      "at": "2026-12-08T17:11:38.094Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/05-nightly-workflow.md",
+        "03-implement/05-nightly-workflow/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "05-nightly-workflow"
+      }
+    },
+    {
+      "at": "2026-12-08T17:20:19.173Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/05-nightly-workflow/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "05-nightly-workflow",
+        "commit": "22c4e0e"
+      }
     }
   ],
-  "current_phase": "ship",
+  "current_phase": "finish-pending",
   "git": {
     "branch": "feat/review-policy-nightly-fuzz",
     "base_branch": "main",
