@@ -110,6 +110,30 @@
         "ticket": "02-policy-lines-and-size",
         "commit": "d6bdea1"
       }
+    },
+    {
+      "at": "2026-12-08T16:48:49.194Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-references-and-decision.md",
+        "03-implement/03-references-and-decision/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-references-and-decision"
+      }
+    },
+    {
+      "at": "2026-12-08T16:52:50.046Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/03-references-and-decision/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-references-and-decision",
+        "commit": "1c7ba40"
+      }
     }
   ],
   "current_phase": "ship",
