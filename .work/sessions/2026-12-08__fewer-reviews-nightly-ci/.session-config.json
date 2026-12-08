@@ -134,6 +134,30 @@
         "ticket": "03-references-and-decision",
         "commit": "1c7ba40"
       }
+    },
+    {
+      "at": "2026-12-08T16:52:55.951Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/04-seeded-fuzz-tests.md",
+        "03-implement/04-seeded-fuzz-tests/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-seeded-fuzz-tests"
+      }
+    },
+    {
+      "at": "2026-12-08T17:11:32.996Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/04-seeded-fuzz-tests/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-seeded-fuzz-tests",
+        "commit": "0c02c4e"
+      }
     }
   ],
   "current_phase": "ship",
