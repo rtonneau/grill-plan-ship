@@ -7,6 +7,8 @@
  * to the target (default finish). --delegate or --inline presets the ship mode;
  * otherwise the agent chooses per ticket. --review asks the finish step for a
  * branch review (references/finish.md); a route without finish ignores it.
+ * A route with finish prints its Branch review line: requested, or the policy
+ * (review.branch) when --review was not typed.
  * --headless and --auth are carried to the ship step, where ticket-queue.js
  * checks them (decision 0020); a route without ship ignores them.
  * Records an auto_started event once the route is valid. Runs no step
@@ -17,7 +19,7 @@ const { main } = require('./lib/cli');
 const { computeRoute } = require('./lib/auto-route');
 const { resolveSession } = require('./lib/session-store');
 const { recordEvent } = require('./lib/history');
-const { shipSettings } = require('./lib/project-config');
+const { shipSettings, reviewSettings } = require('./lib/project-config');
 const { resolveOptIn } = require('./lib/headless-auth');
 const { UsageError } = require('./lib/guard');
 
@@ -48,8 +50,11 @@ main({
     const lines = [`Route for ${sessionId} (target ${target}): ${steps.join(' → ')}`];
     if (chainedFinish) lines.push('finish follows ship because ship.autoFinish is on.');
     if (shipMode) lines.push(`Ship mode: ${shipMode} (preset).`);
+    const finishes = steps.includes('finish');
+    const branchReview = review ? 'requested' : finishes && reviewSettings(projectRoot).branch;
     if (review) lines.push('Branch review: requested; finish runs it before finish.js.');
+    else if (finishes) lines.push(`Branch review: ${branchReview}`);
     if (headless) lines.push(`Headless ship: requested; pass ${typed} to ticket-queue.js.`);
-    return { text: lines.join('\n'), data: { sessionId, target, steps, ...(chainedFinish && { chainedFinish }), ...(shipMode && { shipMode }), ...(review && { review }), ...(headless && { headless: { flags: typed } }) } };
+    return { text: lines.join('\n'), data: { sessionId, target, steps, ...(chainedFinish && { chainedFinish }), ...(shipMode && { shipMode }), ...(review && { review }), ...(branchReview && { branchReview }), ...(headless && { headless: { flags: typed } }) } };
   },
 });

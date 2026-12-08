@@ -64,6 +64,22 @@ assert.strictEqual(route.review, true);
 assert.strictEqual(autoEvents().pop().detail.review, true);
 assert.match(h.ok(root, 'auto-route.js', ['finish', '--review']).out, /Branch review: requested/);
 assert.strictEqual(h.json(root, 'auto-route.js').review, undefined, 'a plain auto never reviews the branch');
+// Without --review a route with finish prints the branch policy (typed included); a route without finish prints none.
+res = h.ok(root, 'auto-route.js');
+assert.match(res.out, /^Branch review: typed$/m);
+assert.strictEqual(h.json(root, 'auto-route.js').branchReview, 'typed');
+assert.strictEqual(h.json(root, 'auto-route.js', ['--review']).branchReview, 'requested');
+assert.doesNotMatch(h.ok(root, 'auto-route.js', ['plan']).out, /Branch review/);
+assert.strictEqual(h.json(root, 'auto-route.js', ['plan']).branchReview, undefined);
+{
+  const file = path.join(root, '.work', 'gps-config.json');
+  const base = JSON.parse(fs.readFileSync(file, 'utf-8'));
+  fs.writeFileSync(file, JSON.stringify({ ...base, review: { branch: 'risk' } }));
+  assert.match(h.ok(root, 'auto-route.js').out, /^Branch review: risk$/m);
+  assert.strictEqual(h.json(root, 'auto-route.js', ['ship']).branchReview, 'risk', 'a chained finish carries it');
+  assert.match(h.ok(root, 'auto-route.js', ['--review']).out, /^Branch review: requested; finish runs it/m, 'a typed --review wins over the policy');
+  fs.writeFileSync(file, JSON.stringify(base));
+}
 res = h.ok(root, 'auto-route.js', ['plan', '--review']);
 assert.match(res.err, /⚠️ {2}--review ignored/);
 assert.doesNotMatch(res.out, /Branch review/);

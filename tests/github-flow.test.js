@@ -92,7 +92,7 @@ function currentSession() {
 const readConfig = (configPath) => JSON.parse(fs.readFileSync(configPath, 'utf-8'));
 
 // "## <heading>" blocks for a write-prepare's sections.
-const sectionsText = (target, problem) => target.sections
+const sectionsText = (target, problem) => '**Size:** Standard\n\n' + target.sections
   .map((h) => `## ${h}\n\n${h === 'Problem Statement' ? problem : `${h}: approved.`}\n`).join('\n');
 
 // A plan payload: the fields except Branch, the branch line, the sections, one ticket.

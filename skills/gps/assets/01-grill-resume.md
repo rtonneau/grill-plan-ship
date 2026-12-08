@@ -2,6 +2,7 @@
 
 **Date:** {{ timestamp }}
 **Status:** Grill phase complete
+**Size:** <!-- gps:fill Small, Standard or High-risk -->
 
 ## Problem Statement
 

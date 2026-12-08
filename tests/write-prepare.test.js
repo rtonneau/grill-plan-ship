@@ -19,7 +19,8 @@ const GRILL_SECTIONS = [
   assert.strictEqual(grill.target, 'grill');
   assert.strictEqual(grill.payloadPath, path.join(h.sessionDir(root), '.write-payload.md'));
   assert.deepStrictEqual(grill.sections, GRILL_SECTIONS);
-  assert.deepStrictEqual(grill.fields, []);
+  assert.deepStrictEqual(grill.fields, ['Size']);
+  assert.match(grill.skeleton, /^\*\*Size:\*\* <!-- gps:fill Small, Standard or High-risk -->/);
   assert.strictEqual(grill.existingPayload, false);
   assert.strictEqual(grill.ticketSeparator, undefined);
   for (const heading of GRILL_SECTIONS) assert.ok(grill.skeleton.includes(`## ${heading}\n`), heading);
@@ -31,7 +32,7 @@ const GRILL_SECTIONS = [
   const text = h.ok(root, 'write-prepare.js').out;
   assert.match(text, /^Pending: the grill phase/);
   assert.match(text, /Write the payload to .*\.write-payload\.md in one Write call/);
-  assert.match(text, /````markdown\n## Problem Statement/);
+  assert.match(text, /````markdown\n\*\*Size:\*\* <!-- gps:fill[^\n]*\n\n## Problem Statement/);
 
   // The filled skeleton is a valid payload as is.
   fs.writeFileSync(grill.payloadPath, h.fillSkeleton(grill.skeleton));
