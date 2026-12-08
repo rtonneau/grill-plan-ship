@@ -12,6 +12,10 @@ assert.deepStrictEqual(p('2.5.1'), { major: 2, minor: 5, patch: 1 });
 assert.strictEqual(p('2.5'), null);
 assert.strictEqual(p('2.5.1-rc.1'), null);
 assert.strictEqual(p('2.5.1+build'), null);
+// Found by the fuzz tests: digits past 2^53 would not format back to the same text.
+assert.strictEqual(p('9999999999999999.0.0'), null);
+assert.strictEqual(p('1.2.' + '9'.repeat(400)), null);
+assert.deepStrictEqual(p('9007199254740991.0.0'), { major: Number.MAX_SAFE_INTEGER, minor: 0, patch: 0 });
 
 // formatVersion
 assert.strictEqual(formatVersion(p('v2.5.1')), '2.5.1');

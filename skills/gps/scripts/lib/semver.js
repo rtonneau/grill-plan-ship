@@ -8,7 +8,9 @@ const LEVELS = ['patch', 'minor', 'major'];
 function parseVersion(s) {
   const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(s).trim());
   if (!m) return null;
-  return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]) };
+  const v = { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]) };
+  // Digits past 2^53 would lose precision and no longer format back to the same text.
+  return Object.values(v).every(Number.isSafeInteger) ? v : null;
 }
 
 function formatVersion(v) {

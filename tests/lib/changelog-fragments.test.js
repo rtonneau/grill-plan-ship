@@ -23,6 +23,12 @@ assert.ok(!serializeFragment({ bump: 'patch', floor: 'patch', reason: '', body: 
 assert.deepStrictEqual(
   parseFragment(serializeFragment({ bump: 'patch', floor: 'patch', reason: '', body: '- x' })).reason, null);
 assert.throws(() => serializeFragment({ bump: 'patch', floor: 'patch', reason: 'a\nb', body: '- x' }), /reason/);
+// Found by the fuzz tests: a reason with a Unicode line or paragraph separator was dropped on read.
+for (const code of [0x2028, 0x2029, 0x0085]) {
+  const reason = `a${String.fromCharCode(code)}b`;
+  const f = { bump: 'patch', floor: 'patch', reason, body: '- x' };
+  assert.deepStrictEqual(parseFragment(serializeFragment(f)), f);
+}
 
 // CRLF
 const lf = serializeFragment({ bump: 'major', floor: 'minor', reason: 'r', body: '- a\n  - b' });
