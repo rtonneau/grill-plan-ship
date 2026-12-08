@@ -296,7 +296,10 @@ Optional **Jev** sends drafted ticket names and complete bodies plus classificat
 ```
 npm test                                  # every tests/**/*.test.js
 node tests/check-skill-size.js --max 200  # the CI check: every SKILL.md at most 200 lines
+GPS_FUZZ_SEED=<n> npm test               # replay a fuzz seed (add GPS_FUZZ_RUNS=<n> for more inputs)
 ```
+
+A nightly workflow (`.github/workflows/nightly.yml`) runs the suite daily with a fresh random fuzz seed and a large run count. On failure it opens or updates an issue labeled `nightly-failure` with the seed, the replay command and the run link; on success it closes that issue. Run it by hand with `workflow_dispatch`, optionally with a seed and run count.
 
 Developer notes for working on the plugin itself are in [`AGENTS.md`](AGENTS.md). The icon and the workflow diagram are PNGs rendered from editable sources kept on the [`design-sources`](https://github.com/rtonneau/grill-plan-ship/tree/design-sources) branch. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 

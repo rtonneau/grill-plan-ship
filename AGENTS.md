@@ -53,7 +53,10 @@ npm test                                  # all tests/**/*.test.js
 node tests/start.test.js                  # one file
 node tests/check-skill-size.js --max 200  # the CI size check
 claude plugin validate .                  # the manifest
+GPS_FUZZ_SEED=<n> npm test                # replay a fuzz seed from a failure
 ```
+
+The nightly workflow (`.github/workflows/nightly.yml`) runs the suite with a random `GPS_FUZZ_SEED` and a large `GPS_FUZZ_RUNS`, and keeps one open `nightly-failure` issue with the seed and replay command; fix the bug, then replay the seed locally.
 
 Tests run real scripts in throwaway directories (`tests/helpers.js`) and drive sessions through the scripts, never by writing session state by hand, except to simulate state from an older version. Process spawns are what make the suite slow: when many cases share a start, build it once through the scripts and take copies with `copyFixture`. The GitHub flow uses a stub `gh` (`GPS_GH_BIN`) and a local bare repo. Passing tests don't prove host compatibility: when a host-facing change matters, run it live in a disposable repo.
 
