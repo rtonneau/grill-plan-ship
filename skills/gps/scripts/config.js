@@ -7,8 +7,8 @@
  * config.js --enable-jev [--json]    authorize ticket transmission to TypeSafe
  *
  * Also shows (read-only) changelog.enabled, release.versionFiles,
- * release.githubRelease, release.postBump, scratch.cleanupOnFinish, scratch.extraDirs, ship.autoFinish
- * and ship.maxBudgetUsd.
+ * release.githubRelease, release.postBump, scratch.cleanupOnFinish, scratch.extraDirs, ship.autoFinish,
+ * ship.maxBudgetUsd, review.ticket, review.plan and review.branch.
  *
  * /gps config. Bare config.js is read-only (it only creates a missing
  * file). Claude runs --rescan --apply only after the user confirmed the
@@ -19,7 +19,7 @@ const path = require('path');
 const { main } = require('./lib/cli');
 const { pinnedCodexModel } = require('./lib/host-dispatch');
 const { TICKET_MODELS } = require('./lib/ticket-model');
-const { CONFIG_FILENAME, readConfig, rescanProjectConfig, rescanJevConfig, enableJev, changelogSettings, releaseSettings, postBumpApproved, scratchSettings, shipSettings } = require('./lib/project-config');
+const { CONFIG_FILENAME, readConfig, rescanProjectConfig, rescanJevConfig, enableJev, changelogSettings, releaseSettings, postBumpApproved, scratchSettings, shipSettings, reviewSettings } = require('./lib/project-config');
 const { UsageError } = require('./lib/guard');
 
 const SCOPE_NOTE = 'The flag applies to sessions whose plan is not saved yet; sessions already planned keep their current mode.';
@@ -62,9 +62,10 @@ main({
     const release = releaseSettings(projectRoot);
     const scratch = scratchSettings(projectRoot);
     const ship = shipSettings(projectRoot);
+    const review = reviewSettings(projectRoot);
     const config = readConfig(projectRoot) || {};
     const delegation = config.delegation || null;
-    const data = { github, jev, file, changelog, release, scratch, ship, delegation };
+    const data = { github, jev, file, changelog, release, scratch, ship, review, delegation };
     const settings = [
       `jev.consent = ${Boolean(config.jev && config.jev.consent)} (authorizes complete ticket names and bodies to https://api.typesafe.ai/v1/systemone; enable with config.js --enable-jev)`,
       `changelog.enabled = ${changelog.enabled} (path ${changelog.path})`,
@@ -75,6 +76,9 @@ main({
       `scratch.extraDirs = ${scratch.extraDirs.length ? scratch.extraDirs.join(', ') : 'none'}`,
       `ship.autoFinish = ${ship.autoFinish}`,
       `ship.maxBudgetUsd = ${ship.maxBudgetUsd || 'none (no spend cap on headless runs)'}`,
+      `review.ticket = ${review.ticket}`,
+      `review.plan = ${review.plan}`,
+      `review.branch = ${review.branch}`,
     ];
     const codex = delegation && delegation.codex;
     const pins = TICKET_MODELS.map((tier) => [tier, pinnedCodexModel(tier, config)]).filter(([, pin]) => pin);

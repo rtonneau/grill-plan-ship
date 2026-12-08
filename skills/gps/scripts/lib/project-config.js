@@ -25,6 +25,13 @@ const GITHUB_RELEASE_MODES = ['none', 'minor+', 'all'];
 // detected (or absent): every release re-detects the list; manual: used as is.
 const VERSION_FILES_SOURCES = ['detected', 'manual'];
 const SCRATCH_DEFAULT_POLICY = 'build-artifacts';
+// review: how much review a session gets (ticket diffs, the plan, the branch).
+const REVIEW_VALUES = {
+  ticket: ['risk', 'strict', 'off'],
+  plan: ['auto', 'always', 'off'],
+  branch: ['typed', 'risk', 'always'],
+};
+const REVIEW_DEFAULTS = { ticket: 'risk', plan: 'auto', branch: 'typed' };
 
 function invalid(what, filePath) {
   return new GpsError(
@@ -62,7 +69,7 @@ function validate(config, filePath) {
   }
   // The file is <projectRoot>/.work/gps-config.json.
   const projectRoot = path.dirname(path.dirname(filePath));
-  const { changelog, release, scratch, ship } = config;
+  const { changelog, release, scratch, ship, review } = config;
   if (changelog !== undefined) {
     if (!isObject(changelog)) throw invalid('"changelog" must be an object', filePath);
     if (changelog.enabled !== undefined && typeof changelog.enabled !== 'boolean') {
@@ -116,6 +123,14 @@ function validate(config, filePath) {
     }
     if (ship.maxBudgetUsd !== undefined && !(Number.isFinite(ship.maxBudgetUsd) && ship.maxBudgetUsd > 0)) {
       throw invalid('"ship.maxBudgetUsd" must be a positive number', filePath);
+    }
+  }
+  if (review !== undefined) {
+    if (!isObject(review)) throw invalid('"review" must be an object', filePath);
+    for (const [key, allowed] of Object.entries(REVIEW_VALUES)) {
+      if (review[key] !== undefined && !allowed.includes(review[key])) {
+        throw invalid(`"review.${key}" must be one of ${allowed.join(', ')}`, filePath);
+      }
     }
   }
   return config;
@@ -257,6 +272,16 @@ function shipSettings(projectRoot) {
   };
 }
 
+// Review settings, defaults applied on read (never written).
+function reviewSettings(projectRoot) {
+  const review = (readConfig(projectRoot) || {}).review || {};
+  return {
+    ticket: review.ticket || REVIEW_DEFAULTS.ticket,
+    plan: review.plan || REVIEW_DEFAULTS.plan,
+    branch: review.branch || REVIEW_DEFAULTS.branch,
+  };
+}
+
 // What follows the last ticket, as a script line says it: the chain decision
 // travels with the "all done" output instead of a separate config lookup.
 function allDoneNext(projectRoot) {
@@ -297,5 +322,5 @@ function saveVersionFiles(projectRoot, files, source = 'detected') {
 module.exports = {
   CONFIG_FILENAME, readConfig, ensureProjectConfig, githubEnabled, rescanProjectConfig,
   jevEnabled, rescanJevConfig, enableJev, changelogSettings, releaseSettings, saveVersionFiles, postBumpApproved, approvePostBump,
-  scratchSettings, shipSettings, allDoneNext, SCRATCH_POLICIES,
+  scratchSettings, shipSettings, reviewSettings, allDoneNext, SCRATCH_POLICIES, REVIEW_VALUES, REVIEW_DEFAULTS,
 };
