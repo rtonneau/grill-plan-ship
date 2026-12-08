@@ -37,6 +37,20 @@ assert.match(skill, /`\$gps config --rescan` runs `config\.js --rescan`/);
 assert.match(refs.ship, /--host <claude\|codex>/);
 assert.match(refs.ship, /only when the queue printed `Headless ship:`/);
 assert.match(refs.ship, /Never fall back to another auth mode/);
+// The review policy lines the scripts print are what the references key on (decision 0021).
+assert.match(refs.ship, /`Ticket review:`/);
+for (const value of ['risk', 'strict', 'off']) assert.match(refs.ship, new RegExp(`\`${value}\`:`), `ship.md names Ticket review ${value}`);
+for (const category of ['security', 'migrations', 'public APIs', 'no automated Verification Step']) assert.ok(refs.ship.includes(category), `ship.md names the risk category ${category}`);
+assert.match(refs.plan, /`Plan check:`/);
+for (const value of ['auto', 'always', 'off']) assert.match(refs.plan, new RegExp(`\`${value}\``), `plan.md names Plan check ${value}`);
+for (const name of ['finish', 'auto']) {
+  assert.match(refs[name], /`Branch review:`/, `${name}.md names Branch review:`);
+  for (const value of ['typed', 'risk', 'always']) assert.match(refs[name], new RegExp(`\`${value}\``), `${name}.md names Branch review ${value}`);
+}
+assert.match(refs.finish, /`review\.branch` from `config\.js`/);
+assert.match(refs.start, /`\*\*Size:\*\*`/);
+assert.match(refs.write, /`\*\*Size:\*\*`/);
+assert.match(refs.config, /`review\.ticket`.*`review\.plan`.*`review\.branch`/);
 // The scripts are pre-approved under the same path the router gives them.
 // Pre-approved: exactly one rule per script (the directory's review asks for the
 // exact commands, not a wildcard over scripts/), each matching it with or without arguments.

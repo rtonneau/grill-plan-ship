@@ -1,6 +1,7 @@
 # 0016: Shared behavioral roles; the parent accepts and delivers
 
 _Superseded in part by decision 0019: Claude role agent definitions now add enforced tool limits; the shared briefs and everything else here stand._
+_Superseded in part by decision 0021: the trigger list for the independent ticket review is now a configurable policy with a narrower default._
 
 ## Context
 
