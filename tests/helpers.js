@@ -79,8 +79,9 @@ function fillSkeleton(skeleton, value = 'Agreed.') {
 function writeGrill(root, sections = {}, env = {}) {
   const prep = json(root, 'write-prepare.js', [], env);
   assert.strictEqual(prep.target, 'grill');
-  fs.writeFileSync(prep.payloadPath, prep.sections
-    .map((h) => `## ${h}\n\n${sections[h] || `${h} content.`}\n`).join('\n'));
+  const fields = prep.fields.map((f) => `**${f}:** ${f === 'Size' ? 'Standard' : 'Filled.'}\n`).join('');
+  fs.writeFileSync(prep.payloadPath, `${fields}${fields ? '\n' : ''}${prep.sections
+    .map((h) => `## ${h}\n\n${sections[h] || `${h} content.`}\n`).join('\n')}`);
   return ok(root, 'write-apply.js', [], env);
 }
 

@@ -7,8 +7,10 @@
  * their state and model and effort hints, and names the next pending one. A
  * ticket is Done only when its commit-log.md Status line is exactly
  * "**Status:** ✅ Done". Unknown **Model:** or **Effort:** values (hand
- * edits) are warned about and count as inherit. Also prints the ship mode used last in this
- * session (config.ship_mode, set by ticket-start.js --mode; pre-3.0 values read as delegate). Read-only.
+ * edits) are warned about and count as inherit. Prints the review policy
+ * (review.ticket; review.branch too once all tickets are done) and the ship mode
+ * used last in this session (config.ship_mode, set by ticket-start.js --mode;
+ * pre-3.0 values read as delegate). Read-only.
  *
  * The flags are those the user typed on /gps ship. A headless ship (--headless,
  * --auth or GPS_AUTH=api-key, decision 0020) is checked here, before any ticket
@@ -20,7 +22,7 @@ const { TICKET_MODELS, TICKET_EFFORTS, normalizeShipMode } = require('./lib/tick
 const { MAX_EFFORT_REASON } = require('./lib/ticket-model');
 const { readyTickets } = require('./lib/ticket-lookup');
 const { resolveSession } = require('./lib/session-store');
-const { allDoneNext } = require('./lib/project-config');
+const { allDoneNext, reviewSettings } = require('./lib/project-config');
 const { resolveOptIn, preflight } = require('./lib/headless-auth');
 const { GpsError, UsageError } = require('./lib/guard');
 
@@ -55,10 +57,12 @@ main({
       }
     }
 
+    const review = reviewSettings(projectRoot);
     const pending = tickets.filter((t) => !t.done);
     const lines = [
       `Tickets of ${sessionId}: ${tickets.length - pending.length}/${tickets.length} done.`,
       ...(shipMode ? [`Last ship mode: ${shipMode}`] : []),
+      `Ticket review: ${review.ticket}`,
       ...(headless ? [`Headless ship: auth mode ${headless.auth}. Run each ticket with headless-run.js --auth ${headless.auth} (references/ship.md).`] : []),
       '',
       ...tickets.map((t) => `- ${t.num} ${t.slug} — ${t.done ? 'done' : 'pending'} — model ${t.model}, effort ${t.effort}`),
@@ -67,8 +71,9 @@ main({
     if (nextPending) {
       lines.push(`Next pending: ${nextPending.num} ${nextPending.slug}`);
     } else {
+      lines.push(`Branch review: ${review.branch}`);
       lines.push(`All tickets are done. Next: ${allDoneNext(projectRoot)}`);
     }
-    return { text: lines.join('\n'), data: { sessionId, sessionDir, tickets, nextPending, shipMode, ...(headless && { headless }) } };
+    return { text: lines.join('\n'), data: { sessionId, sessionDir, tickets, nextPending, shipMode, review: { ticket: review.ticket, ...(!nextPending && { branch: review.branch }) }, ...(headless && { headless }) } };
   },
 });

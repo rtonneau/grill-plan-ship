@@ -6,7 +6,7 @@ const path = require('path');
 const h = require('./helpers');
 
 const payloadPath = (root) => path.join(h.sessionDir(root), '.write-payload.md');
-const sections = (headings) => headings.map((x) => `## ${x}\n\n${x} content.\n`).join('\n');
+const sections = (headings) => `**Size:** Standard\n\n${headings.map((x) => `## ${x}\n\n${x} content.\n`).join('\n')}`;
 
 {
   // Grill phase: fills resume.md (CRLF payloads too), deletes the payload.
@@ -39,6 +39,7 @@ const sections = (headings) => headings.map((x) => `## ${x}\n\n${x} content.\n`)
   fs.writeFileSync(payloadPath(root), '## Problem Statement\n\nOnly one.\n## Bogus\n\nx\n');
   const bad = h.run(root, 'write-apply.js');
   h.assertFails(bad, 1, /nothing was written/);
+  assert.match(bad.err, /Missing field "\*\*Size:\*\*"/);
   assert.match(bad.err, /Missing section "## Notes"/);
   assert.match(bad.err, /Unknown section "## Bogus"/);
   assert.strictEqual(fs.readFileSync(resume, 'utf-8'), before);

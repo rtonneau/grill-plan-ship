@@ -25,6 +25,11 @@ assert.match(res.out, /0\/3 done/);
 assert.match(res.out, /- 01 toggle — pending — model fast, effort inherit/);
 assert.match(res.out, /Next pending: 01 toggle/);
 
+// The ticket policy is printed while tickets are pending; the branch policy only once all are done.
+assert.match(res.out, /^Ticket review: risk$/m);
+assert.doesNotMatch(res.out, /Branch review/);
+assert.deepStrictEqual(h.json(root, 'ticket-queue.js').review, { ticket: 'risk' });
+
 // No ship mode recorded yet: no "Last ship mode" line.
 assert.doesNotMatch(res.out, /Last ship mode/);
 assert.strictEqual(h.json(root, 'ticket-queue.js').shipMode, null);
@@ -65,6 +70,22 @@ h.completeTicket(root, 2, 'persist');
 h.completeTicket(root, 3, 'docs');
 assert.match(h.ok(root, 'ticket-queue.js').out, /3\/3 done[\s\S]*All tickets are done\. Next: \/gps finish/);
 assert.strictEqual(h.json(root, 'ticket-queue.js').nextPending, null);
+
+// The review policy is printed as the agent acts on it: the ticket line always, the branch line once all is done.
+{
+  const configFile = path.join(root, '.work', 'gps-config.json');
+  const base = JSON.parse(fs.readFileSync(configFile, 'utf-8'));
+  const set = (review) => fs.writeFileSync(configFile, JSON.stringify({ ...base, review }));
+  const done = h.ok(root, 'ticket-queue.js').out;
+  assert.match(done, /^Ticket review: risk$/m);
+  assert.match(done, /^Branch review: typed\nAll tickets are done\./m, 'typed is printed too, right before the next step');
+  assert.deepStrictEqual(h.json(root, 'ticket-queue.js').review, { ticket: 'risk', branch: 'typed' });
+  set({ ticket: 'strict', branch: 'always' });
+  assert.match(h.ok(root, 'ticket-queue.js').out, /^Ticket review: strict$/m);
+  assert.match(h.ok(root, 'ticket-queue.js').out, /^Branch review: always$/m);
+  assert.deepStrictEqual(h.json(root, 'ticket-queue.js').review, { ticket: 'strict', branch: 'always' });
+  fs.writeFileSync(configFile, JSON.stringify(base));
+}
 
 // Read-only, takes no arguments.
 h.assertFails(h.run(root, 'ticket-queue.js', ['1']), 2);

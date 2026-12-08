@@ -7,7 +7,7 @@
  * 02-plan/plan.md from its template, which marks the plan as pending for
  * /gps write. Refuses (changing nothing) while resume.md has placeholders
  * or when plan.md already exists, so a plan and its tickets are never
- * overwritten.
+ * overwritten. Prints the plan check policy (review.plan) the agent acts on.
  */
 
 const fs = require('fs');
@@ -17,6 +17,7 @@ const { loadTemplate, renderTemplate } = require('./lib/templates');
 const { resolveSession } = require('./lib/session-store');
 const { resolveWriteTarget, placeholderTester } = require('./lib/write-target');
 const { recordEvent } = require('./lib/history');
+const { reviewSettings } = require('./lib/project-config');
 const { GpsError } = require('./lib/guard');
 
 main({
@@ -52,10 +53,12 @@ main({
     }));
     recordEvent(configPath, config, sessionDir, { event: 'plan_started', files: ['02-plan/plan.md'] });
 
+    const { plan: planCheck } = reviewSettings(projectRoot);
     return {
       text: `✅ Plan started for ${sessionId}: ${planPath}\n`
+        + `Plan check: ${planCheck}\n`
         + 'Next: draft the tickets; /gps ship saves and implements them.',
-      data: { sessionId, planPath, resumePath },
+      data: { sessionId, planPath, resumePath, review: { plan: planCheck } },
     };
   },
 });

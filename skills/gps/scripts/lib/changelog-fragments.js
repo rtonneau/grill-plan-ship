@@ -30,7 +30,8 @@ function parseFragment(text) {
   if (!match) throw new GpsError('missing front matter');
   const keys = {};
   for (const line of match[1].split('\n')) {
-    const kv = /^([A-Za-z]+):\s*(.*?)\s*$/.exec(line);
+    // [^\n], not ".": a reason may hold U+2028/U+2029, which "." does not match.
+    const kv = /^([A-Za-z]+):\s*([^\n]*?)\s*$/.exec(line);
     if (kv) keys[kv[1]] = kv[2];
   }
   for (const key of ['bump', 'floor']) {

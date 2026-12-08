@@ -128,6 +128,24 @@ for (const bad of [0, -1, '2', null]) {
   h.assertFails(h.run(root, 'config.js'), 1, /"ship\.maxBudgetUsd" must be a positive number/);
 }
 
+// review.*: effective values shown with defaults, in --json, invalid refused.
+fs.writeFileSync(file, JSON.stringify({ version: 1, github }));
+res = h.ok(root, 'config.js');
+assert.match(res.out, /review\.ticket = risk/);
+assert.match(res.out, /review\.plan = auto/);
+assert.match(res.out, /review\.branch = typed/);
+assert.deepStrictEqual(h.json(root, 'config.js').review, { ticket: 'risk', plan: 'auto', branch: 'typed' });
+fs.writeFileSync(file, JSON.stringify({ version: 1, github, review: { ticket: 'strict', plan: 'off', branch: 'always' } }));
+res = h.ok(root, 'config.js');
+assert.match(res.out, /review\.ticket = strict/);
+assert.match(res.out, /review\.plan = off/);
+assert.match(res.out, /review\.branch = always/);
+assert.deepStrictEqual(h.json(root, 'config.js').review, { ticket: 'strict', plan: 'off', branch: 'always' });
+fs.writeFileSync(file, JSON.stringify({ version: 1, github, review: { ticket: 'maybe' } }));
+h.assertFails(h.run(root, 'config.js'), 1, /"review\.ticket" must be one of risk, strict, off/);
+fs.writeFileSync(file, JSON.stringify({ version: 1, github, review: 'strict' }));
+h.assertFails(h.run(root, 'config.js'), 1, /"review" must be an object/);
+
 fs.writeFileSync(file, '{"github": {}}');
 h.assertFails(h.run(root, 'config.js'), 1, /"github\.enabled" must be true or false/);
 

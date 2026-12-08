@@ -7,7 +7,7 @@ const { execFileSync } = require('child_process');
 const { GpsError } = require('../../skills/gps/scripts/lib/guard');
 const {
   CONFIG_FILENAME, ensureProjectConfig, githubEnabled, rescanProjectConfig, changelogSettings, releaseSettings, saveVersionFiles,
-  postBumpApproved, approvePostBump, jevEnabled, rescanJevConfig, enableJev, scratchSettings, shipSettings, SCRATCH_POLICIES,
+  postBumpApproved, approvePostBump, jevEnabled, rescanJevConfig, enableJev, scratchSettings, shipSettings, reviewSettings, REVIEW_VALUES, REVIEW_DEFAULTS, SCRATCH_POLICIES,
 } = require('../../skills/gps/scripts/lib/project-config');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gps-projcfg-'));
@@ -240,6 +240,35 @@ for (const [bad, re] of [
 ]) {
   fs.writeFileSync(configFile(shipDir), JSON.stringify({ github: { enabled: false }, ...bad }));
   assert.throws(() => shipSettings(shipDir), (e) => e instanceof GpsError && re.test(e.message), JSON.stringify(bad));
+}
+
+// review: defaults on read (never written), each valid value, invalid refused.
+const reviewDir = makeProject('review');
+const reviewDefaults = { ticket: 'risk', plan: 'auto', branch: 'typed' };
+assert.deepStrictEqual(reviewSettings(reviewDir), reviewDefaults);
+assert.deepStrictEqual(REVIEW_DEFAULTS, reviewDefaults);
+assert.ok(!fs.existsSync(configFile(reviewDir)), 'a read never creates the file');
+ensureProjectConfig(reviewDir);
+const reviewBefore = fs.readFileSync(configFile(reviewDir), 'utf-8');
+assert.deepStrictEqual(reviewSettings(reviewDir), reviewDefaults);
+assert.strictEqual(fs.readFileSync(configFile(reviewDir), 'utf-8'), reviewBefore);
+fs.writeFileSync(configFile(reviewDir), JSON.stringify({ github: { enabled: false }, review: {} }));
+assert.deepStrictEqual(reviewSettings(reviewDir), reviewDefaults);
+for (const [key, values] of Object.entries(REVIEW_VALUES)) {
+  for (const value of values) {
+    fs.writeFileSync(configFile(reviewDir), JSON.stringify({ github: { enabled: false }, review: { [key]: value } }));
+    assert.deepStrictEqual(reviewSettings(reviewDir), { ...reviewDefaults, [key]: value });
+  }
+  fs.writeFileSync(configFile(reviewDir), JSON.stringify({ github: { enabled: false }, review: { [key]: 'bogus' } }));
+  assert.throws(() => reviewSettings(reviewDir), (e) => e instanceof GpsError && e.message.includes(`"review.${key}" must be one of ${values.join(', ')}`));
+  fs.writeFileSync(configFile(reviewDir), JSON.stringify({ github: { enabled: false }, review: { [key]: null } }));
+  assert.throws(() => reviewSettings(reviewDir), (e) => e instanceof GpsError && e.message.includes(`"review.${key}"`));
+}
+fs.writeFileSync(configFile(reviewDir), JSON.stringify({ github: { enabled: false }, review: { ticket: 'strict', plan: 'off', branch: 'always' } }));
+assert.deepStrictEqual(reviewSettings(reviewDir), { ticket: 'strict', plan: 'off', branch: 'always' });
+for (const bad of [null, [], 'risk', true, 3]) {
+  fs.writeFileSync(configFile(reviewDir), JSON.stringify({ github: { enabled: false }, review: bad }));
+  assert.throws(() => reviewSettings(reviewDir), (e) => e instanceof GpsError && /"review" must be an object/.test(e.message), JSON.stringify(bad));
 }
 
 // jev: optional section, absent -> false, validated, independently rescanned.

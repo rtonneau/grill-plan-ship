@@ -26,7 +26,7 @@ tests/                    <script>.test.js per script, lib/<lib>.test.js per lib
 
 The icon and diagram in `docs/` are PNGs rendered from SVG sources on the `design-sources` branch; no SVG on main.
 
-Decisions worth knowing before changing behavior: 0001 effort hints stop at xhigh; 0002 gps commits only its own `.work/` paths; 0003 changelog fragments, version set only by `/gps release`; 0004 Claude hints stay family-level; 0011 a full ship chains a finish that asks nothing; 0012 session state files are committed, only `.scratch/` is ignored; 0013 the size of the work sets the process; 0014 the parent commits and the host resolves models; 0016 shared implementer/reviewer briefs, the parent accepts; 0017 parallel sessions run one per git worktree; 0018 status.js and help.js --json are a versioned contract (docs/STATUS-JSON.md); 0019 role agent definitions add only tool limits, a new role needs its ROLES entry, assets/role-<role>.md and agents/gps-<role>.md; 0020 headless ship is opt-in, auth is never configuration, and the child's reported credential is checked.
+Decisions worth knowing before changing behavior: 0001 effort hints stop at xhigh; 0002 gps commits only its own `.work/` paths; 0003 changelog fragments, version set only by `/gps release`; 0004 Claude hints stay family-level; 0011 a full ship chains a finish that asks nothing; 0012 session state files are committed, only `.scratch/` is ignored; 0013 the size of the work sets the process; 0014 the parent commits and the host resolves models; 0016 shared implementer/reviewer briefs, the parent accepts; 0017 parallel sessions run one per git worktree; 0018 status.js and help.js --json are a versioned contract (docs/STATUS-JSON.md); 0019 role agent definitions add only tool limits, a new role needs its ROLES entry, assets/role-<role>.md and agents/gps-<role>.md; 0020 headless ship is opt-in, auth is never configuration, and the child's reported credential is checked; 0021 independent review follows `review.*` settings with a narrower default (supersedes part of 0016).
 
 ## Rules for scripts
 
@@ -53,7 +53,10 @@ npm test                                  # all tests/**/*.test.js
 node tests/start.test.js                  # one file
 node tests/check-skill-size.js --max 200  # the CI size check
 claude plugin validate .                  # the manifest
+GPS_FUZZ_SEED=<n> npm test                # replay a fuzz seed from a failure
 ```
+
+The nightly workflow (`.github/workflows/nightly.yml`) runs the suite with a random `GPS_FUZZ_SEED` and a large `GPS_FUZZ_RUNS`, and keeps one open `nightly-failure` issue with the seed and replay command; fix the bug, then replay the seed locally.
 
 Tests run real scripts in throwaway directories (`tests/helpers.js`) and drive sessions through the scripts, never by writing session state by hand, except to simulate state from an older version. Process spawns are what make the suite slow: when many cases share a start, build it once through the scripts and take copies with `copyFixture`. The GitHub flow uses a stub `gh` (`GPS_GH_BIN`) and a local bare repo. Passing tests don't prove host compatibility: when a host-facing change matters, run it live in a disposable repo.
 

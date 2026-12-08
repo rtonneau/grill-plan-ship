@@ -49,7 +49,7 @@ The agent states the size it chose: say so if you disagree. `/gps init` is an op
 | `/gps start [--issue] <name>` | New session sized to the work: small changes go straight to implementation, others to the grill (`--issue`: a bug report, filed as a GitHub issue). An unfinished session of the same name is resumed, not duplicated |
 | `/gps status` | Every session, scouted seeds, the current phase, a saved handoff, the next command |
 | `/gps clean [id...]` | Delete old sessions or drop seeds, after showing exactly what goes |
-| `/gps config [--rescan]` | Show GitHub/Jev flags, changelog/release and delegation settings, or rescan flags |
+| `/gps config [--rescan]` | Show GitHub/Jev flags, changelog/release, review and delegation settings, or rescan flags |
 | `/gps write` | Save the agreed grill or plan to disk (`plan`, `ship` and `auto` do it for you) |
 | `/gps plan` | Save the grill if pending, then draft tickets with model and effort hints |
 | `/gps ship [N] [--inline\|--delegate] [--headless] [--auth <subscription\|api-key>]` | Save the plan if pending, then implement every remaining ticket and chain `/gps finish` (or only ticket N); [headless](#headless-ship-opt-in) only on request |
@@ -179,6 +179,9 @@ Settings live in `.work/gps-config.json`; `/gps config` shows them, read-only:
 | `scratch.cleanupOnFinish` | `build-artifacts` | what `/gps finish` removes from `.scratch/tests/<session-id>/`: `none`, `build-artifacts` (build trees only, whole; evidence files stay) or `all` (the whole dir) |
 | `scratch.extraDirs` | `[]` | extra plain directory names to treat as build trees (e.g. `out`, `cache`); no `/`, `\`, `.` or `..` |
 | `ship.autoFinish` | `true` | a full `/gps ship` runs `/gps finish` as a chained finish once every ticket is done; `false` only suggests it |
+| `review.ticket` | `risk` | independent review of a delegated ticket: `risk` (security, migrations, public API, or no automated check seen passing), `strict` (also persisted state, delivery, interacting components) or `off` |
+| `review.plan` | `auto` | plan check before saving: `auto` (High-risk work, or 4+ tickets), `always` or `off` |
+| `review.branch` | `typed` | branch review at finish: `typed` (only with `--review`), `risk` (also High-risk work) or `always`. See [decision 0021](docs/decisions/0021-review-policy.md) |
 
 ## Scratch dirs
 
@@ -293,7 +296,10 @@ Optional **Jev** sends drafted ticket names and complete bodies plus classificat
 ```
 npm test                                  # every tests/**/*.test.js
 node tests/check-skill-size.js --max 200  # the CI check: every SKILL.md at most 200 lines
+GPS_FUZZ_SEED=<n> npm test               # replay a fuzz seed (add GPS_FUZZ_RUNS=<n> for more inputs)
 ```
+
+A nightly workflow (`.github/workflows/nightly.yml`) runs the suite daily with a fresh random fuzz seed and a large run count. On failure it opens or updates an issue labeled `nightly-failure` with the seed, the replay command and the run link; on success it closes that issue. Run it by hand with `workflow_dispatch`, optionally with a seed and run count.
 
 Developer notes for working on the plugin itself are in [`AGENTS.md`](AGENTS.md). The icon and the workflow diagram are PNGs rendered from editable sources kept on the [`design-sources`](https://github.com/rtonneau/grill-plan-ship/tree/design-sources) branch. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 

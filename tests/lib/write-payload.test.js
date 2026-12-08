@@ -95,8 +95,12 @@ const PLAN_PAYLOAD = [
 // validatePayload: grill
 const GRILL_HEADINGS = ['Problem Statement', 'Notes'];
 {
-  const ok = parsePayload('## Problem Statement\nBroken.\n## Notes\nNone.\n');
-  assert.deepStrictEqual(validatePayload(ok, { expectedHeadings: GRILL_HEADINGS, phase: 'grill', isUnfilled }), []);
+  const ok = parsePayload('**Size:** Standard\n\n## Problem Statement\nBroken.\n## Notes\nNone.\n');
+  const sized = { expectedHeadings: GRILL_HEADINGS, expectedFields: ['Size'], phase: 'grill', isUnfilled };
+  assert.deepStrictEqual(validatePayload(ok, sized), []);
+  // The grill asks for Size: a payload without it is refused.
+  const unsized = validatePayload(parsePayload('## Problem Statement\nBroken.\n## Notes\nNone.\n'), sized);
+  assert.ok(unsized.some((e) => /Missing field "\*\*Size:\*\*"/.test(e)), unsized);
 
   // Token Usage in the payload is ignored, not an error
   const withUsage = parsePayload('## Problem Statement\nBroken.\n## Notes\nNone.\n## Token Usage\n- 5\n');
