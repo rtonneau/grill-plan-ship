@@ -1,12 +1,8 @@
 <div align="center">
 
-<img src="docs/icon.png" alt="grill-plan-ship icon" width="112">
+<img src="docs/banner.png" alt="grill-plan-ship: a city road map where the route runs through start, grill, plan, ship, finish and release, and /gps auto is an express road from start straight to finish." width="100%">
 
-# grill-plan-ship
-
-**Grill → plan → ship → finish: take a code change from request to pull request, with as much process as the work deserves.**
-
-A plugin for Claude Code and Codex whose exact steps are dependency-free Node.js scripts.
+**A Claude Code and Codex plugin that takes a code change from request to pull request. Every exact step is a dependency-free Node.js script.**
 
 [![test](https://github.com/rtonneau/grill-plan-ship/actions/workflows/test.yml/badge.svg)](https://github.com/rtonneau/grill-plan-ship/actions/workflows/test.yml)
 [![nightly](https://github.com/rtonneau/grill-plan-ship/actions/workflows/nightly.yml/badge.svg)](https://github.com/rtonneau/grill-plan-ship/actions/workflows/nightly.yml)
