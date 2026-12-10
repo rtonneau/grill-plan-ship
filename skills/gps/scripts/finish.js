@@ -42,6 +42,11 @@
  * fragment (.work/changelog/) goes into the .work/ commit; CHANGELOG.md is
  * never touched here.
  *
+ * The `shortcut:` comments the session added (lib/shortcuts.js; diff base: the
+ * merge-base with the base branch, else the commit recorded at start) are listed
+ * in the output, `shortcuts` of --json, INDEX.md and the PR body, computed
+ * before the switch back to the base branch.
+ *
  * Issue sessions (`issue` in the config): without a branch (bounded),
  * finish comments a summary on the issue and, with --close-issue, closes
  * it. With a branch, the PR body says "Closes #N".
@@ -72,6 +77,7 @@ const { getHistory, hasEvent, renderTimeline, recordEvent } = require('./lib/his
 const { FRAGMENTS_DIR } = require('./lib/changelog-fragments');
 const { scratchSettings, githubEnabled } = require('./lib/project-config');
 const { cleanScratch, formatBytes } = require('./lib/scratch-dir');
+const { collectShortcuts, describeShortcut } = require('./lib/shortcuts');
 
 // Where session directories live, relative to the project root, with '/' separators.
 const SESSIONS_REL = path.relative('.', sessionsDirOf('.')).split(path.sep).join('/');
@@ -81,7 +87,7 @@ function quoteArg(value) {
   return /\s/.test(value) ? `"${value}"` : value;
 }
 
-function buildIndex(config, finishedAt, tickets, bounded, pr, events, issueResult, leftover) {
+function buildIndex(config, finishedAt, tickets, bounded, pr, events, issueResult, leftover, shortcuts) {
   const lines = [
     `# Session Summary: ${config.feature_name}`,
     '',
@@ -113,9 +119,14 @@ function buildIndex(config, finishedAt, tickets, bounded, pr, events, issueResul
   if (config.changelog) lines.push(...changelogSection(config.session_id, config.changelog));
   if (config.git) lines.push(...branchSection(config.git, pr));
   if (config.issue) lines.push(...issueSection(config, issueResult));
+  if (shortcuts.length > 0) lines.push(...shortcutsSection(shortcuts));
   lines.push(...renderTimeline(events));
   lines.push('## Next', '', 'Start a new feature with /gps start <next-feature>', '');
   return lines.join('\n');
+}
+
+function shortcutsSection(shortcuts) {
+  return ['## Shortcuts', '', ...shortcuts.map((s) => `- ${describeShortcut(s)}`), ''];
 }
 
 function leftoverSection(leftover) {
@@ -196,7 +207,7 @@ function problemStatement(sessionDir) {
   }
 }
 
-function buildPrBody(projectRoot, sessionDir, config, tickets, bounded) {
+function buildPrBody(projectRoot, sessionDir, config, tickets, bounded, shortcuts) {
   const { branch, base_branch: base } = config.git;
   const commits = commitsBetween(projectRoot, base, branch);
   const lines = [
@@ -215,6 +226,7 @@ function buildPrBody(projectRoot, sessionDir, config, tickets, bounded) {
     '',
     ...(commits.length > 0 ? commits.map((c) => `- ${c}`) : ['None.']),
     '',
+    ...(shortcuts.length > 0 ? shortcutsSection(shortcuts) : []),
     `gps session: \`${config.session_id}\``,
     '',
     PR_ATTRIBUTION,
@@ -226,9 +238,9 @@ function buildPrBody(projectRoot, sessionDir, config, tickets, bounded) {
 // Pushes the session branch and opens its PR (GitHub sessions only).
 // `prTitle`, when given, is the clean one-line summary Claude wrote for
 // what the session ended up doing; it replaces the raw feature name.
-function openSessionPr(projectRoot, sessionDir, config, tickets, bounded, prTitle) {
+function openSessionPr(projectRoot, sessionDir, config, tickets, bounded, prTitle, shortcuts) {
   const title = `${branchType(config.git.branch)}: ${prTitle || config.feature_name}`;
-  const body = buildPrBody(projectRoot, sessionDir, config, tickets, bounded);
+  const body = buildPrBody(projectRoot, sessionDir, config, tickets, bounded, shortcuts);
   return openPullRequest(projectRoot, config.git, { title, body });
 }
 
@@ -390,6 +402,9 @@ function finishSession({ options, projectRoot, warn }) {
       'Review and commit only the intended files yourself, then run /gps finish again. Existing changes were preserved.');
   }
 
+  // Before the switch back: the diff needs the session branch at HEAD.
+  const shortcuts = collectShortcuts(projectRoot, config);
+
   if (!journal) {
     journal = { sessionId, branch: currentBranch(projectRoot), base: config.git && config.git.base_branch,
       finishedAt: new Date().toISOString(), options };
@@ -407,7 +422,7 @@ function finishSession({ options, projectRoot, warn }) {
   const deliver = Boolean(config.git) && (!worktreePath || githubEnabled(projectRoot));
   let pr = null;
   if (deliver) {
-    pr = openSessionPr(projectRoot, sessionDir, config, tickets, bounded, options.title && options.title.trim());
+    pr = openSessionPr(projectRoot, sessionDir, config, tickets, bounded, options.title && options.title.trim(), shortcuts);
     if (!pr.ok) throw new GpsError(`Delivery ${pr.step} failed: ${pr.reason}. The session remains recoverable.`, 'Run /gps finish again after fixing the cause.');
     if (pr.ok) {
       // Saved at once, so a finish interrupted after this point reuses the
@@ -432,7 +447,7 @@ function finishSession({ options, projectRoot, warn }) {
     ...(!hasEvent(config, 'session_finished') ? [{ at: finishedAt, event: 'session_finished', phase: 'finished', files: ['INDEX.md'] }] : []),
   ];
   const indexPath = path.join(sessionDir, 'INDEX.md');
-  replaceFile(indexPath, buildIndex(config, finishedAt, tickets, bounded, pr, events, issueResult, leftover));
+  replaceFile(indexPath, buildIndex(config, finishedAt, tickets, bounded, pr, events, issueResult, leftover, shortcuts));
 
   config.finished_at = finishedAt;
   writeJsonAtomic(configPath, config);
@@ -525,15 +540,21 @@ function finishSession({ options, projectRoot, warn }) {
     for (const failure of issueResult.failures) byHand(`Issue #${number}: ${failure.step} failed (${failure.reason}).`, failure.commands);
   }
 
+  if (shortcuts.length > 0) {
+    lines.push('', `🪢 Shortcuts (${shortcuts.length}):`, ...shortcuts.map((s) => `   ${describeShortcut(s)}`));
+  }
+
+  // With shortcuts the last line is the capture Next: line.
   const unfinished = listUnfinishedSessions(sessionsDir);
   lines.push('', unfinished.length > 0
-    ? `Unfinished sessions: ${unfinished.map((s) => s.sessionId).join(', ')}. Next: ask the user whether to switch to one (${SET_CURRENT}).`
-    : 'No unfinished sessions. Next: /gps start <feature-name>.');
+    ? `Unfinished sessions: ${unfinished.map((s) => s.sessionId).join(', ')}. ${shortcuts.length > 0 ? 'Ask' : 'Next: ask'} the user whether to switch to one (${SET_CURRENT}).`
+    : `No unfinished sessions.${shortcuts.length > 0 ? '' : ' Next: /gps start <feature-name>.'}`);
+  if (shortcuts.length > 0) lines.push('Next: /idea capture <name> to keep the shortcuts above as Ideas (one each, or one listing them all).');
 
   return {
     text: lines.join('\n'),
     data: {
-      sessionId, indexPath, finishedAt, leftover, record, pr, back, issue: issueResult,
+      sessionId, indexPath, finishedAt, leftover, record, pr, back, issue: issueResult, shortcuts,
       scratch: { policy: scratch.policy, removed: scratch.removed, freedBytes: scratch.freedBytes, failures: scratch.failures },
       unfinished: unfinished.map((s) => s.sessionId),
     },

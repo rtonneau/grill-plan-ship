@@ -71,6 +71,10 @@ _Avoid_: complexity, tier (a tier is a model class)
 The project's `review` setting in `.work/gps-config.json`, one value per review point: `review.ticket` (`risk`|`strict`|`off`), `review.plan` (`auto`|`always`|`off`), `review.branch` (`typed`|`risk`|`always`). A typed flag or an explicit user requirement overrides it.
 _Avoid_: review mode, review level
 
+**Shortcut**:
+A deliberate limit left in code, marked by a `shortcut: <the limit>, <when to upgrade>` comment. `/gps finish` lists the ones a session added and offers them to `/idea capture`.
+_Avoid_: tech debt (alone), TODO, ponytail comment
+
 **Fuzz seed**:
 The number that fixes the random inputs of a fuzz test run, printed by every run so a failure replays exactly.
 _Avoid_: random seed (alone)

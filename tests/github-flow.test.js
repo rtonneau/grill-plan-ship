@@ -226,6 +226,9 @@ assert.ok(config.history.findIndex((e) => e.event === 'branch_created') < config
 
 markTicketDone(sessionDir, 'filters');
 commit('filters.js', 'feat: add filters');
+fs.appendFileSync(path.join(root, 'filters.js'), 'const PAGE = 20; // shortcut: fixed page size\n');
+git('add', 'filters.js');
+git('commit', '-q', '-m', 'feat: page size');
 
 // Finish refuses on the wrong branch, changing nothing. The session record
 // and its pointer (.current-session) are committed on the branch, so main
@@ -269,6 +272,8 @@ assert.doesNotMatch(res.out, /Committed .* remaining/);
 // (.gitignore was created by /gps start in this fresh repo and never added.)
 assert.match(res.err, /⚠️ {2}Untracked files left uncommitted: \.gitignore, scratch\.txt\n/);
 assert.match(res.out, /↩️ {2}Back on develop: merge the pull request, then git pull/);
+assert.match(res.out, /🪢 Shortcuts \(1\):\n {3}filters\.js:2 — fixed page size\n/);
+assert.match(res.out, /\nNext: \/idea capture [^\n]*\n?$/, 'the shortcuts end with the capture Next: line');
 assert.strictEqual(git('branch', '--show-current'), 'develop');
 assert.strictEqual(git('status', '--porcelain', '--untracked-files=no'), '');
 assert.ok(fs.existsSync(path.join(root, 'scratch.txt')), 'untracked file left alone');
@@ -289,6 +294,7 @@ assert.match(call.body, /Users want to filter results\./);
 assert.match(call.body, /feat: add filters/);
 assert.match(call.body, /chore: reviewed hook output/);
 assert.match(call.body, /- \[x\] 01 filters/);
+assert.match(call.body, /## Shortcuts\n\n- filters\.js:2 — fixed page size\n/);
 assert.match(call.body, /Generated with \[grill-plan-ship\]/);
 assert.doesNotMatch(call.body, /Closes #/);
 assert.ok(execFileSync('git', ['--git-dir', bare, 'rev-parse', 'refs/heads/feat/search-filters'], { encoding: 'utf-8' }).trim());
@@ -298,6 +304,7 @@ assert.ok(!fs.existsSync(sessionDir), 'the session record is on feat/search-filt
 git('switch', '-q', 'feat/search-filters');
 const index = fs.readFileSync(path.join(sessionDir, 'INDEX.md'), 'utf-8');
 assert.match(index, /## Branch & PR/);
+assert.match(index, /## Shortcuts\r?\n\r?\n- filters\.js:2 — fixed page size\r?\n/);
 assert.match(index, /\*\*Branch:\*\* `feat\/search-filters`/);
 assert.match(index,
   /- \*\*Pull request:\*\* #12 \(new\): feat: Search Filters \(feat\/search-filters → develop\) — https:\/\/github\.com\/acme\/app\/pull\/12\r?\n/);
