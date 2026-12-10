@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1210" role="img" aria-labelledby="svg-title svg-desc" focusable="false">
+  <title id="svg-title">GPS v4.2.2 delegation and review diagram</title>
+  <desc id="svg-desc">How a ticket runs (inline, delegated, or headless claude -p on request) and the five child roles: scout explorers, the plan checker (review.plan), the implementer, the ticket reviewer (review.ticket) and the branch reviewer (review.branch), with when each runs and its tool limits.</desc>
+
+  <defs>
+    <style>
+      .bg { fill: #0b1020; }
+      .panel { fill: #121a2f; stroke: #2b3657; stroke-width: 1.5; }
+      .header { fill: #1b2542; stroke: #3b4b7a; stroke-width: 1; }
+      .phase { font: 700 20px "Inter", "Segoe UI", Arial, sans-serif; fill: #f8fbff; letter-spacing: 0.5px; }
+      .phaseSmall { font: 600 13px "Inter", "Segoe UI", Arial, sans-serif; fill: #f8fbff; }
+      .h1 { font: 700 36px "Inter", "Segoe UI", Arial, sans-serif; fill: #f8fbff; }
+      .sub { font: 500 17px "Inter", "Segoe UI", Arial, sans-serif; fill: #d9e6ff; }
+      .colTitle { font: 700 16px "Inter", "Segoe UI", Arial, sans-serif; fill: #dbe7ff; letter-spacing: 0.8px; }
+      .cardTitle { font: 700 18px "Inter", "Segoe UI", Arial, sans-serif; fill: #f8fbff; letter-spacing: 0.4px; }
+      .text { font: 500 14px "Inter", "Segoe UI", Arial, sans-serif; fill: #ced9ff; }
+      .strong { font: 700 14px "Inter", "Segoe UI", Arial, sans-serif; fill: #f8fbff; }
+      .note { font: italic 500 13px "Inter", "Segoe UI", Arial, sans-serif; fill: #9fb0d9; }
+      .mono { font: 600 13px "JetBrains Mono", "Consolas", monospace; fill: #9dd8ff; }
+      .arrow { stroke: #8da8ff; stroke-width: 3.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .thin { stroke-width: 2.5; }
+      .dashed { stroke-dasharray: 8 6; }
+    </style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#8da8ff" />
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1600" height="1210" rx="28" />
+  <text class="h1" x="60" y="76">Who implements, who checks · v4.2.2</text>
+  <text class="sub" x="60" y="108">Each child gets a shared brief. Only the parent accepts, commits and changes session state.</text>
+  <g id="ticket-modes">
+    <rect x="40" y="150" width="140" height="150" rx="26" fill="#6ea8ff"/>
+    <text class="phase" x="110" y="223" text-anchor="middle">TICKET</text>
+    <text class="phaseSmall" x="110" y="245" text-anchor="middle">how it runs</text>
+    <rect class="panel" x="190" y="150" width="440" height="150" rx="18"/>
+    <text class="cardTitle" x="214" y="186">INLINE</text>
+    <text class="mono" x="214" y="214">--inline</text>
+    <text class="text" x="214" y="240">The parent implements the ticket in this</text>
+    <text class="text" x="214" y="266">session. Model and effort hints are ignored.</text>
+    <rect class="panel" x="650" y="150" width="440" height="150" rx="18"/>
+    <text class="cardTitle" x="674" y="186">DELEGATE</text>
+    <text class="mono" x="674" y="214">--delegate</text>
+    <text class="text" x="674" y="240">A fresh child implements and verifies it on</text>
+    <text class="text" x="674" y="266">the ticket's hinted model and effort.</text>
+    <rect class="panel" x="1110" y="150" width="450" height="150" rx="18"/>
+    <text class="cardTitle" x="1134" y="186">HEADLESS  (opt-in, Claude Code)</text>
+    <text class="mono" x="1134" y="214">--headless  --auth subscription|api-key</text>
+    <text class="text" x="1134" y="240">Each child is its own claude -p process; its</text>
+    <text class="text" x="1134" y="266">credential is checked, ship.maxBudgetUsd caps it.</text>
+    <text class="note" x="190" y="328">Without a flag the agent picks inline or delegate per ticket: delegate when hints differ from the session or the ticket would crowd its context.</text>
+  </g>
+  <rect class="header" x="190" y="360" width="300" height="48" rx="14"/>
+  <text class="colTitle" x="340" y="390" text-anchor="middle">ROLE (CHILD AGENT)</text>
+  <rect class="header" x="510" y="360" width="450" height="48" rx="14"/>
+  <text class="colTitle" x="735" y="390" text-anchor="middle">WHAT IT DOES</text>
+  <rect class="header" x="980" y="360" width="420" height="48" rx="14"/>
+  <text class="colTitle" x="1190" y="390" text-anchor="middle">RUNS WHEN · SETTING</text>
+  <rect class="header" x="1420" y="360" width="140" height="48" rx="14"/>
+  <text class="colTitle" x="1490" y="390" text-anchor="middle">TOOLS</text>
+  <g id="role-gps-scout">
+    <rect x="40" y="428" width="140" height="112" rx="26" fill="none" stroke="#f2c14e" stroke-width="2.5" class="dashed"/>
+    <text class="phase" x="110" y="491" text-anchor="middle">SCOUT</text>
+    <rect class="panel" x="190" y="428" width="300" height="112" rx="18"/>
+    <rect class="panel" x="510" y="428" width="450" height="112" rx="18"/>
+    <rect class="panel" x="980" y="428" width="420" height="112" rx="18"/>
+    <rect class="panel" x="1420" y="428" width="140" height="112" rx="18"/>
+    <text class="mono" x="214" y="466">gps-scout</text>
+    <text class="note" x="214" y="492">grill-plan-ship:gps-scout</text>
+    <text class="text" x="534" y="466">Explores one area of a large codebase</text>
+    <text class="text" x="534" y="492">and returns candidate seeds</text>
+    <text class="text" x="1004" y="466">/gps scout on a codebase too large</text>
+    <text class="text" x="1004" y="492">for one context: one child per area</text>
+    <text class="text" x="1490" y="489" text-anchor="middle">read-only</text>
+  </g>
+  <g id="role-gps-plan-checker">
+    <rect x="40" y="558" width="140" height="112" rx="26" fill="#56c596"/>
+    <text class="phase" x="110" y="621" text-anchor="middle">PLAN</text>
+    <rect class="panel" x="190" y="558" width="300" height="112" rx="18"/>
+    <rect class="panel" x="510" y="558" width="450" height="112" rx="18"/>
+    <rect class="panel" x="980" y="558" width="420" height="112" rx="18"/>
+    <rect class="panel" x="1420" y="558" width="140" height="112" rx="18"/>
+    <text class="mono" x="214" y="596">gps-plan-checker</text>
+    <text class="note" x="214" y="622">grill-plan-ship:gps-plan-checker</text>
+    <text class="text" x="534" y="596">Critiques the drafted tickets against</text>
+    <text class="text" x="534" y="622">the grill before they are saved</text>
+    <text class="mono" x="1004" y="596">review.plan</text>
+    <text class="strong" x="1004" y="622">auto: High-risk or 4+ tickets</text>
+    <text class="text" x="1004" y="648">always · off</text>
+    <text class="text" x="1490" y="619" text-anchor="middle">read-only</text>
+  </g>
+  <g id="role-gps-implementer">
+    <rect x="40" y="688" width="140" height="112" rx="26" fill="#6ea8ff"/>
+    <text class="phase" x="110" y="751" text-anchor="middle">SHIP</text>
+    <rect class="panel" x="190" y="688" width="300" height="112" rx="18"/>
+    <rect class="panel" x="510" y="688" width="450" height="112" rx="18"/>
+    <rect class="panel" x="980" y="688" width="420" height="112" rx="18"/>
+    <rect class="panel" x="1420" y="688" width="140" height="112" rx="18"/>
+    <text class="mono" x="214" y="726">gps-implementer</text>
+    <text class="note" x="214" y="752">grill-plan-ship:gps-implementer</text>
+    <text class="text" x="534" y="726">Implements and verifies one ticket:</text>
+    <text class="text" x="534" y="752">the smallest complete change, and fills</text>
+    <text class="text" x="534" y="778">its commit log; never commits</text>
+    <text class="text" x="1004" y="726">A delegated or headless ticket</text>
+    <text class="text" x="1004" y="752">(the agent's pick, --delegate</text>
+    <text class="text" x="1004" y="778">or --headless)</text>
+    <text class="strong" x="1490" y="749" text-anchor="middle">writes</text>
+  </g>
+  <g id="role-gps-reviewer">
+    <rect x="40" y="818" width="140" height="112" rx="26" fill="#6ea8ff"/>
+    <text class="phase" x="110" y="881" text-anchor="middle">SHIP</text>
+    <rect class="panel" x="190" y="818" width="300" height="112" rx="18"/>
+    <rect class="panel" x="510" y="818" width="450" height="112" rx="18"/>
+    <rect class="panel" x="980" y="818" width="420" height="112" rx="18"/>
+    <rect class="panel" x="1420" y="818" width="140" height="112" rx="18"/>
+    <text class="mono" x="214" y="856">gps-reviewer</text>
+    <text class="note" x="214" y="882">grill-plan-ship:gps-reviewer</text>
+    <text class="text" x="534" y="856">Reviews the ticket's frozen diff: findings</text>
+    <text class="text" x="534" y="882">with severity and file/line; P3 for code</text>
+    <text class="text" x="534" y="908">no Acceptance Criterion needs</text>
+    <text class="mono" x="1004" y="856">review.ticket</text>
+    <text class="strong" x="1004" y="882">risk: security, migrations, public API,</text>
+    <text class="text" x="1004" y="908">or no check seen passing · strict · off</text>
+    <text class="text" x="1490" y="879" text-anchor="middle">read-only</text>
+  </g>
+  <g id="role-gps-branch-reviewer">
+    <rect x="40" y="948" width="140" height="112" rx="26" fill="#b07cff"/>
+    <text class="phase" x="110" y="1011" text-anchor="middle">FINISH</text>
+    <rect class="panel" x="190" y="948" width="300" height="112" rx="18"/>
+    <rect class="panel" x="510" y="948" width="450" height="112" rx="18"/>
+    <rect class="panel" x="980" y="948" width="420" height="112" rx="18"/>
+    <rect class="panel" x="1420" y="948" width="140" height="112" rx="18"/>
+    <text class="mono" x="214" y="986">gps-branch-reviewer</text>
+    <text class="note" x="214" y="1012">grill-plan-ship:gps-branch-reviewer</text>
+    <text class="text" x="534" y="986">Reviews the whole branch before the PR;</text>
+    <text class="text" x="534" y="1012">one fix pass, then unresolved findings</text>
+    <text class="text" x="534" y="1038">stop the finish</text>
+    <text class="mono" x="1004" y="986">review.branch</text>
+    <text class="strong" x="1004" y="1012">typed: only with --review</text>
+    <text class="text" x="1004" y="1038">risk (High-risk work) · always</text>
+    <text class="text" x="1490" y="1009" text-anchor="middle">read-only</text>
+  </g>
+  <g id="rules">
+    <rect class="panel" x="190" y="1084" width="1370" height="86" rx="18"/>
+    <text class="text" x="214" y="1120">read-only: no Edit, Write or NotebookEdit · no child can start another · Claude Code runs them as plugin agents, Codex runs the same briefs</text>
+    <text class="text" x="214" y="1148">The parent assesses every finding and rejects one only with evidence; one correction pass per ticket, then it blocks.</text>
+  </g>
+</svg>

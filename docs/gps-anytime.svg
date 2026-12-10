@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 410" role="img" aria-labelledby="svg-title svg-desc" focusable="false">
+  <title id="svg-title">GPS v4.2.2 commands usable at any time</title>
+  <desc id="svg-desc">Commands usable at any point of a session (status, help, handoff, write, clean, init, config) and the contract every gps script follows: stdout relayed as is, warnings never stop, exit 1 with a hint, exit 2 for a usage error, and a Next: line naming the next command.</desc>
+
+  <defs>
+    <style>
+      .bg { fill: #0b1020; }
+      .panel { fill: #121a2f; stroke: #2b3657; stroke-width: 1.5; }
+      .header { fill: #1b2542; stroke: #3b4b7a; stroke-width: 1; }
+      .phase { font: 700 20px "Inter", "Segoe UI", Arial, sans-serif; fill: #f8fbff; letter-spacing: 0.5px; }
+      .phaseSmall { font: 600 13px "Inter", "Segoe UI", Arial, sans-serif; fill: #f8fbff; }
+      .h1 { font: 700 36px "Inter", "Segoe UI", Arial, sans-serif; fill: #f8fbff; }
+      .sub { font: 500 17px "Inter", "Segoe UI", Arial, sans-serif; fill: #d9e6ff; }
+      .colTitle { font: 700 16px "Inter", "Segoe UI", Arial, sans-serif; fill: #dbe7ff; letter-spacing: 0.8px; }
+      .cardTitle { font: 700 18px "Inter", "Segoe UI", Arial, sans-serif; fill: #f8fbff; letter-spacing: 0.4px; }
+      .text { font: 500 14px "Inter", "Segoe UI", Arial, sans-serif; fill: #ced9ff; }
+      .strong { font: 700 14px "Inter", "Segoe UI", Arial, sans-serif; fill: #f8fbff; }
+      .note { font: italic 500 13px "Inter", "Segoe UI", Arial, sans-serif; fill: #9fb0d9; }
+      .mono { font: 600 13px "JetBrains Mono", "Consolas", monospace; fill: #9dd8ff; }
+      .arrow { stroke: #8da8ff; stroke-width: 3.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .thin { stroke-width: 2.5; }
+      .dashed { stroke-dasharray: 8 6; }
+    </style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#8da8ff" />
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1600" height="410" rx="28" />
+  <text class="h1" x="60" y="76">Any time, and the script contract · v4.2.2</text>
+  <g id="band-anytime">
+    <rect x="40" y="120" width="140" height="120" rx="26" fill="#5b6688"/>
+    <text class="phase" x="110" y="187" text-anchor="middle">ANYTIME</text>
+    <rect class="panel" x="190" y="120" width="325" height="120" rx="18"/>
+    <text class="mono" x="212" y="156">/gps status · /gps help</text>
+    <text class="text" x="212" y="184">Every session and the next step /</text>
+    <text class="text" x="212" y="212">any command or question explained</text>
+    <rect class="panel" x="535" y="120" width="325" height="120" rx="18"/>
+    <text class="mono" x="557" y="156">/gps handoff · /gps write</text>
+    <text class="text" x="557" y="184">Checkpoint to HANDOFF.md /</text>
+    <text class="text" x="557" y="212">save the agreed grill or plan now</text>
+    <rect class="panel" x="880" y="120" width="325" height="120" rx="18"/>
+    <text class="mono" x="902" y="156">/gps clean</text>
+    <text class="text" x="902" y="184">Drop sessions, seeds or orphan</text>
+    <text class="text" x="902" y="212">scratch dirs, after your yes</text>
+    <rect class="panel" x="1225" y="120" width="335" height="120" rx="18"/>
+    <text class="mono" x="1247" y="156">/gps init · /gps config</text>
+    <text class="text" x="1247" y="184">First-run setup / GitHub, Jev,</text>
+    <text class="text" x="1247" y="212">review and release settings</text>
+  </g>
+  <g id="band-contract">
+    <rect x="40" y="270" width="140" height="100" rx="26" fill="none" stroke="#9dd8ff" stroke-width="2"/>
+    <text class="phaseSmall" x="110" y="314" text-anchor="middle">SCRIPT</text>
+    <text class="phaseSmall" x="110" y="334" text-anchor="middle">CONTRACT</text>
+    <rect class="panel" x="190" y="270" width="1370" height="100" rx="18"/>
+    <text class="mono" x="212" y="306">node ${CLAUDE_SKILL_DIR}/scripts/&lt;name&gt;.js [args] [--json] [--help]</text>
+    <text class="text" x="212" y="340">stdout: text relayed as is (--json: one object) · ⚠️ warnings never stop · exit 1: ❌ + hint, stop · exit 2: usage error · Next: names the next command</text>
+  </g>
+</svg>
