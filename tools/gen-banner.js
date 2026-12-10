@@ -134,7 +134,8 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" rol
     <text class="tag" x="66" y="226">From request to pull request, with as</text>
     <text class="tag" x="66" y="256">much process as the work deserves.</text>
     <text class="mono" x="66" y="312">/gps start → plan → ship → finish</text>
-    <text class="mono" x="66" y="340" style="fill:#7f8fb8">Claude Code · Codex plugin</text>
+    <text class="mono" x="66" y="340" style="fill:#7f8fb8">AI coding agent plugin · Claude Code, Codex</text>
+    <text class="mono" x="66" y="368" style="fill:#7f8fb8">MIT license</text>
   </g>
 </svg>
 `;
