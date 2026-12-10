@@ -24,7 +24,7 @@ Follow the [Windows Codex setup guide](docs/CODEX-SETUP.md) to register this che
 
 Restart Claude Code. Update later with `/plugin marketplace update rtonneau/grill-plan-ship`.
 
-**Requirements:** Claude Code 2.1.292+ (for effort on delegated tickets), Node.js 20+ and git. The GitHub features (session branches, pull requests, issues) also need the [GitHub CLI](https://cli.github.com/) logged in; without it gps works locally. No other plugin is needed. The built-in grill is adapted from the `grilling` and `domain-modeling` skills of [mattpocock-skills](https://github.com/mattpocock/skills.git), and it also keeps a project glossary and ADRs; name another skill in your request to use it instead.
+**Requirements:** Claude Code 2.1.292+ (for effort on delegated tickets), Node.js 20+ and git. The GitHub features (session branches, pull requests, issues) also need the [GitHub CLI](https://cli.github.com/) logged in; without it gps works locally. No other plugin is needed. The built-in grill is adapted from the `grilling` and `domain-modeling` skills of [mattpocock-skills](https://github.com/mattpocock/skills.git), and it also keeps a project glossary and ADRs; name another skill in your request to use it instead. The implementer's "smallest complete change" rules are adapted from [ponytail](https://github.com/DietrichGebert/ponytail) (MIT).
 
 ## Quick start
 
@@ -65,6 +65,7 @@ The agent states the size it chose: say so if you disagree. `/gps init` is an op
 /gps init                                  # "GitHub: detected on" + one chore(gps): set up gps commit, after your yes
 /gps scout only review src/parser          # architecture scan of one area -> "/gps start <slug>" lines
 /gps scout --from docs/review.md only Critical and High   # an existing review -> grouped seeds
+/gps scout --from audit.md                 # a saved audit (e.g. /ponytail-audit output) -> seeds
 /gps start runconfig-resolver              # a scouted seed: the grill opens with it already loaded
 /gps start --issue crash when saving a large file          # a report; on GitHub it becomes issue #N
 /gps status                                # "dark mode — ship · 1/3 done; next 02 persist" + Next: line
