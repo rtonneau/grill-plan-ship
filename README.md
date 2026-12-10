@@ -1,6 +1,30 @@
+<div align="center">
+
+<img src="docs/icon.png" alt="grill-plan-ship icon" width="112">
+
 # grill-plan-ship
 
-A Claude Code and Codex plugin that takes a code change from request to delivery, with as much process as the work deserves:
+**Grill → plan → ship → finish: take a code change from request to pull request, with as much process as the work deserves.**
+
+A plugin for Claude Code and Codex whose exact steps are dependency-free Node.js scripts.
+
+[![test](https://github.com/rtonneau/grill-plan-ship/actions/workflows/test.yml/badge.svg)](https://github.com/rtonneau/grill-plan-ship/actions/workflows/test.yml)
+[![nightly](https://github.com/rtonneau/grill-plan-ship/actions/workflows/nightly.yml/badge.svg)](https://github.com/rtonneau/grill-plan-ship/actions/workflows/nightly.yml)
+[![version](https://img.shields.io/github/v/tag/rtonneau/grill-plan-ship?sort=semver&label=version)](CHANGELOG.md)
+[![license: MIT](https://img.shields.io/github/license/rtonneau/grill-plan-ship)](LICENSE)
+<br>
+[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)](#claude-code)
+[![Codex plugin](https://img.shields.io/badge/Codex-plugin-412991)](#codex)
+[![Node.js >= 20](https://img.shields.io/badge/node-%E2%89%A520-339933?logo=node.js&logoColor=white)](package.json)
+[![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)](package.json)
+
+[Installation](#installation) · [Quick start](#quick-start) · [Commands](#commands) · [How ship works](#how-gps-ship-works) · [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md)
+
+</div>
+
+---
+
+gps sizes every change and runs only the process it needs:
 
 - **Small change:** implement, verify, commit, finish.
 - **Standard:** **grill** (settle the design) → **plan** (reviewable tickets) → **ship** (one commit per ticket) → **finish** (changelog entry, summary, and a pull request on GitHub projects) → **release** (when you choose).
@@ -8,7 +32,7 @@ A Claude Code and Codex plugin that takes a code change from request to delivery
 
 The coding agent does the judgment work and decides routine implementation matters itself; you keep product decisions and consequential actions. Whatever must be exact (session files, validation, git and gh calls, changelog) is done by small Node.js scripts with no dependencies, so a session can be resumed on either host. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Tested and untested host behavior: [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md). Upgrading: [docs/MIGRATION-3.0.md](docs/MIGRATION-3.0.md).
 
-![Diagram of the GPS workflow: optional SCOUT, then GRILL, PLAN, SHIP and FINISH with command, activity and output columns, a /gps auto lane, the commands usable at any time, and the script contract.](docs/gps-workflow.png)
+![Diagram of the GPS workflow: the size of the work (Small, Standard, High-risk) sets the process; optional SCOUT, then GRILL, PLAN, SHIP, FINISH and, when you choose, RELEASE, with command, what-happens and output columns, a Small-work path from grill to finish, and a /gps auto lane.](docs/gps-workflow.png)
 
 ## Installation
 
@@ -28,6 +52,25 @@ Restart Claude Code. Update later with `/plugin marketplace update rtonneau/gril
 
 ## Quick start
 
+**First setup, once per project** (optional: `/gps start` works without it):
+
+```bash
+git init                                  # gps commits its work; without git it commits nothing
+gh auth login                             # optional: GitHub features (session branch, PR, issues)
+git remote add origin https://github.com/<you>/<repo>.git   # GitHub needs a github.com origin too
+export TYPESAFE_API_KEY=<your-key>        # optional: Jev judges each ticket's model and effort hints
+```
+
+```
+/gps init                  # checks git and GitHub, then commits gps's setup after your yes
+/gps config --enable-jev   # optional: your explicit consent to send drafted tickets to TypeSafe
+/gps config                # shows GitHub, Jev, changelog, release and review settings
+```
+
+Added GitHub after `/gps init`? Run `/gps config --rescan`. What Jev sends: [What gps runs, writes and sends](#what-gps-runs-writes-and-sends).
+
+**Then, per change:**
+
 ```
 /gps start fix-header-typo # a small change: implemented, verified, committed and finished
 
@@ -38,7 +81,7 @@ Restart Claude Code. Update later with `/plugin marketplace update rtonneau/gril
 /gps release --publish     # same, preapproved: cuts the suggested version and pushes, asking nothing
 ```
 
-The agent states the size it chose: say so if you disagree. `/gps init` is an optional first step, once per project, that commits gps's setup. Once the direction is clear, `/gps auto` runs from wherever the session is to the end without stopping.
+The agent states the size it chose: say so if you disagree. Once the direction is clear, `/gps auto` runs from wherever the session is to the end without stopping.
 
 ## Commands
 
@@ -58,6 +101,8 @@ The agent states the size it chose: say so if you disagree. `/gps init` is an op
 | `/gps release [--publish [--version X.Y.Z]]` | Turn the changelog fragments into a version: suggest, bump, tag, push; `--publish` preapproves all of it |
 | `/gps handoff` | Save an in-flight checkpoint before you stop for the day |
 | `/gps help [command\|question]` | Where you are and what to run next, what a command does, or an answer to any question about the workflow |
+
+![Commands usable at any time (status, help, handoff, write, clean, init, config) and the contract every gps script follows.](docs/gps-anytime.png)
 
 ### One example per command
 
@@ -112,7 +157,9 @@ The `idea` skill keeps a backlog of future work apart from gps sessions. An Idea
 
 `--inline` or `--delegate` overrides the choice for the run.
 
-**Shared roles.** Both hosts receive the same implementer and reviewer instructions from Markdown templates. Independent review runs for delegated security, persisted-state, migration, public-API or delivery changes, and interacting changes across components. Localized low-risk work can use parent review. A fresh reviewer inspects the actual stable diff and reports findings with severity, file/line and verification gaps; it never edits or completes the ticket. Only the parent accepts, commits and changes session state. With unavailable spawning, the parent reviews inline and records the limitation, unless delegation or independent review was explicitly required. See [decision 0016](docs/decisions/0016-shared-behavioral-roles.md).
+![How a ticket runs (inline, delegated, or headless on request) and the five child roles: scout explorer, plan checker, implementer, ticket reviewer and branch reviewer, with the review setting that decides when each check runs and its tool limits.](docs/gps-roles.png)
+
+**Shared roles.** Both hosts receive the same implementer and reviewer instructions from Markdown templates. By default (`review.ticket: risk`), independent review runs for delegated tickets that change security, migrations or a public API, or whose automated check was not seen passing; `strict` adds persisted state, delivery and interacting changes across components. Other delegated work gets parent review. See [decision 0021](docs/decisions/0021-review-policy.md). A fresh reviewer inspects the actual stable diff and reports findings with severity, file/line and verification gaps; it never edits or completes the ticket. Only the parent accepts, commits and changes session state. With unavailable spawning, the parent reviews inline and records the limitation, unless delegation or independent review was explicitly required. See [decision 0016](docs/decisions/0016-shared-behavioral-roles.md).
 
 **Other roles.** Three more read-only children use the same mechanism. The plan checker critiques drafted tickets against the grill for High-risk work or plans of 4+ tickets. The branch reviewer runs only with `/gps finish --review` and reviews the whole branch before the PR. Scout explorers each take one area when `/gps scout` faces a codebase too large for one context.
 
