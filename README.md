@@ -2,7 +2,7 @@
 
 <img src="docs/banner.png" alt="grill-plan-ship: a city road map where the route runs through start, grill, plan, ship, finish and release, and /gps auto is an express road from start straight to finish." width="100%">
 
-**A Claude Code and Codex plugin that takes a code change from request to pull request. Every exact step is a dependency-free Node.js script.**
+**A provider-agnostic plugin for AI coding agents that takes a code change from request to pull request. Every exact step is a dependency-free Node.js script, so any agent host can drive it: Claude Code and Codex today.**
 
 [![test](https://github.com/rtonneau/grill-plan-ship/actions/workflows/test.yml/badge.svg)](https://github.com/rtonneau/grill-plan-ship/actions/workflows/test.yml)
 [![nightly](https://github.com/rtonneau/grill-plan-ship/actions/workflows/nightly.yml/badge.svg)](https://github.com/rtonneau/grill-plan-ship/actions/workflows/nightly.yml)
