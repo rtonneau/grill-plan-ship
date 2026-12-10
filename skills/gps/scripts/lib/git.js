@@ -690,7 +690,42 @@ function headSha(projectRoot) {
   return tryGit(projectRoot, ['rev-parse', 'HEAD']);
 }
 
+// Merge-base (full sha) of HEAD and `ref`; null when there is none or git fails.
+function mergeBase(projectRoot, ref) {
+  return tryGit(projectRoot, ['merge-base', 'HEAD', ref]);
+}
+
+// Lines added by `git diff <base>` (base to the working tree), outside .work/:
+// [{ file, line, text }] with the new file's line number. [] on any error.
+function addedLinesSince(projectRoot, base) {
+  let output;
+  try {
+    output = execFileSync('git', safeGitArgs(projectRoot, [
+      '-c', 'core.quotepath=false', 'diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', '--src-prefix=a/', '--dst-prefix=b/', base, '--', '.', ':(exclude).work',
+    ]), { cwd: projectRoot, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 });
+  } catch (_err) {
+    return [];
+  }
+  const added = [];
+  let file = null;
+  let line = 0;
+  for (const raw of output.split('\n')) {
+    if (raw.startsWith('+++ ')) {
+      file = raw === '+++ /dev/null' ? null : raw.slice(6).replace(/\r$/, '');
+    } else if (raw.startsWith('@@')) {
+      const hunk = /\+(\d+)/.exec(raw);
+      line = hunk ? Number(hunk[1]) : 0;
+    } else if (file && raw.startsWith('+')) {
+      added.push({ file, line, text: raw.slice(1).replace(/\r$/, '') });
+      line += 1;
+    }
+  }
+  return added;
+}
+
 module.exports = {
+  mergeBase,
+  addedLinesSince,
   DEFAULT_MAX_COMMITS,
   BRANCH_TYPES,
   BRANCH_PATTERN,

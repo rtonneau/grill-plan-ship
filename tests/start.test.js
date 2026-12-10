@@ -21,6 +21,7 @@ const { initSession } = require('../skills/gps/scripts/lib/session-init');
   assert.deepStrictEqual(fs.readdirSync(h.sessionDir(root)).sort(), ['.session-config.json', '01-grill']);
   assert.deepStrictEqual(h.history(root).map((e) => [e.event, e.phase]), [['session_started', 'grill']]);
   assert.strictEqual(h.readConfig(root).current_phase, 'grill');
+  assert.ok(!h.readConfig(root).start_commit, 'no repo: no starting commit');
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(root, '.work', 'gps-config.json'), 'utf-8')).github.enabled, false);
 
   // Re-running the same day resumes the session and never touches it.
@@ -323,6 +324,20 @@ const daysAgo = (n) => new Date(Date.now() - n * 86400000);
   assert.strictEqual(h.ok(root, 'start.js', ['first']).err, '');
   const second = h.ok(root, 'start.js', ['second']);
   assert.match(second.err, /__first is still unfinished in this checkout.*--worktree/);
+}
+
+{
+  // The starting commit is HEAD's full sha; a repo without a commit records none.
+  const root = h.gitProject('gps-start-commit-');
+  const head = h.git(root, 'rev-parse', 'HEAD');
+  h.ok(root, 'start.js', ['commit']);
+  assert.strictEqual(h.readConfig(root).start_commit, head);
+  assert.match(head, /^[0-9a-f]{40}$/);
+
+  const empty = h.tempProject('gps-start-nocommit-');
+  h.git(empty, 'init', '-q', '-b', 'main');
+  h.ok(empty, 'start.js', ['commit']);
+  assert.ok(!h.readConfig(empty).start_commit);
 }
 
 h.done('start.test.js');

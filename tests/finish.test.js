@@ -307,4 +307,69 @@ const h = require('./helpers');
   for (const wt of [b, a]) h.git(root, 'worktree', 'remove', '--force', wt);
 }
 
+// A session on a project with a commit; `files` are committed after start.
+function shortcutSession(name, files) {
+  const root = h.gitProject('gps-fin-shortcuts-');
+  h.ok(root, 'start.js', [name]);
+  h.writeGrill(root);
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text);
+  }
+  if (Object.keys(files).length > 0) {
+    h.git(root, 'add', '-f', ...Object.keys(files));
+    h.git(root, 'commit', '-qm', 'feat: work');
+  }
+  return root;
+}
+
+const indexOf = (root) => fs.readFileSync(path.join(h.sessionsDir(root), fs.readdirSync(h.sessionsDir(root)).find((n) => /__/.test(n)), 'INDEX.md'), 'utf-8');
+
+{
+  // Branchless session: shortcuts since start_commit are listed in the output and INDEX.md.
+  const root = shortcutSession('short', {
+    'src/a.js': 'const x = 1;\nconst y = 2; // shortcut: hardcoded limit\n',
+    'src/b.py': '# shortcut: no retry yet\n',
+    'notes.md': 'Write `shortcut:` comments; see .work/ for details. <!-- shortcut: html note -->\n',
+    '.work/extra.md': '// shortcut: not ours\n',
+  });
+  const res = h.ok(root, 'finish.js');
+  assert.match(res.out, /🪢 Shortcuts \(3\):\n {3}notes\.md:1 — html note\n {3}src\/a\.js:2 — hardcoded limit\n {3}src\/b\.py:1 — no retry yet\n/);
+  assert.match(res.out, /\nNext: \/idea capture [^\n]*\n?$/);
+  assert.doesNotMatch(res.out, /not ours/);
+  const index = indexOf(root);
+  assert.match(index, /## Shortcuts\n\n- notes\.md:1 — html note\n- src\/a\.js:2 — hardcoded limit\n- src\/b\.py:1 — no retry yet\n/);
+  assert.doesNotMatch(index, /not ours/);
+}
+
+{
+  // --json carries the list; a backtick-quoted mention in markdown is not a shortcut.
+  const root = shortcutSession('shortjson', { 'README.md': 'Use `shortcut:` for gaps. Also "shortcut: x".\n', 'a.js': '/* shortcut: block */\n' });
+  const data = h.json(root, 'finish.js');
+  assert.deepStrictEqual(data.shortcuts, [{ file: 'a.js', line: 1, text: 'block' }]);
+}
+
+{
+  // No shortcuts: no block, no section, no capture hint; the list is empty in --json.
+  const root = shortcutSession('noshort', { 'plain.js': 'const z = 3;\n' });
+  const res = h.ok(root, 'finish.js', ['--json']);
+  assert.deepStrictEqual(JSON.parse(res.out).shortcuts, []);
+  assert.doesNotMatch(indexOf(root), /## Shortcuts/);
+  const text = h.ok(shortcutSession('noshorttext', {}), 'finish.js').out;
+  assert.doesNotMatch(text, /Shortcuts|\/idea capture/);
+  assert.match(text, /No unfinished sessions\. Next: \/gps start/);
+}
+
+{
+  // A session started before start_commit existed finishes with no collection and no error.
+  const root = shortcutSession('older', { 'a.js': '// shortcut: unseen\n' });
+  const config = h.readConfig(root);
+  delete config.start_commit;
+  fs.writeFileSync(h.configPath(root), JSON.stringify(config));
+  const res = h.ok(root, 'finish.js');
+  assert.doesNotMatch(res.out, /Shortcuts|\/idea capture/);
+  assert.match(res.out, /Session complete/);
+  assert.doesNotMatch(indexOf(root), /## Shortcuts/);
+}
+
 h.done('finish.test.js');

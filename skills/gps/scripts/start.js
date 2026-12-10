@@ -39,7 +39,7 @@ const { computeIdleness } = require('./lib/staleness');
 const { getSeed, removeSeed } = require('./lib/seeds-store');
 const {
   isWorkTree, isIgnored, isCommitted, worktreeProblems, addWorktree, worktreeRoot,
-  sessionBaseBranch, localBranchExists, defaultBranch,
+  sessionBaseBranch, localBranchExists, defaultBranch, headSha,
 } = require('./lib/git');
 const { needsSetup } = require('./lib/setup');
 const { recordEvent } = require('./lib/history');
@@ -153,7 +153,7 @@ main({
       projectRoot = worktree.root;
     }
     const github = ensureProjectConfig(projectRoot).github.enabled;
-    const extra = { ...(options.issue ? { kind: 'issue' } : {}), ...(worktree ? { git: worktree.gitInfo } : {}) };
+    const extra = { start_commit: headSha(projectRoot), ...(options.issue ? { kind: 'issue' } : {}), ...(worktree ? { git: worktree.gitInfo } : {}) };
     const session = initSession(projectRoot, featureName, extra);
     if (worktree) {
       const configPath = path.join(session.workDir, '.session-config.json');
