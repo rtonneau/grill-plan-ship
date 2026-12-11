@@ -65,6 +65,30 @@
       "detail": {
         "tickets": 7
       }
+    },
+    {
+      "at": "2026-12-11T12:51:57.118Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/01-spec-lib.md",
+        "03-implement/01-spec-lib/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-spec-lib"
+      }
+    },
+    {
+      "at": "2026-12-11T13:02:55.088Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/01-spec-lib/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-spec-lib",
+        "commit": "cc73297"
+      }
     }
   ],
   "start_commit": "e5c39c096c523d15ec9412d1e9d95580f0d31e73",
@@ -74,5 +98,6 @@
     "base_branch": "main",
     "branch_created_at": "2026-12-11T12:51:50.874Z",
     "pr_url": null
-  }
+  },
+  "ship_mode": "delegate"
 }
