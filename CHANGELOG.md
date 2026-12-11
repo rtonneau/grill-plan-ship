@@ -2,7 +2,7 @@
 
 All notable changes to grill-plan-ship. Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 4.2.3 (2026-12-11)
 
 - The plan template no longer has an "Estimated effort" field.
 - The repository now ships the MIT license text.
