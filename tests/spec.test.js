@@ -66,12 +66,12 @@ const payload = (root, text) => {
 // coverage and validate --session over a session delta.
 {
   const root = h.gitProject('gps-spec-cov-');
-  h.ok(root, 'spec.js', ['on']);
-  write(root, '.work/specs/auth/spec.md', SPEC('Auth'));
   h.shipReady(root, 'cov', [
     { slug: 'a', body: '**Acceptance Criteria:**\n- [ ] Covers auth/Lockout after three tries\n\n**Notes:**\n\nSee also auth/Other.' },
     { slug: 'b' },
   ]);
+  h.ok(root, 'spec.js', ['on']);
+  write(root, '.work/specs/auth/spec.md', SPEC('Auth'));
   assert.match(h.ok(root, 'spec.js', ['coverage']).out, /no spec delta/);
   const delta = (name) => `## MODIFIED Requirements\n\n### Requirement: Sign in\nThe system SHALL accept valid credentials.\n\n#### Scenario: ${name}\n- WHEN w\n- THEN t\n\n#### Scenario: Other\n- WHEN w\n- THEN t\n`;
   write(h.sessionDir(root), '01-grill/spec/auth.md', delta('Lockout after three tries'));
@@ -117,6 +117,52 @@ const payload = (root, text) => {
   h.assertFails(h.run(root, 'spec.js', ['baseline']), 2);
   h.assertFails(h.run(root, 'spec.js', ['baseline', '--from', path.join(root, 'missing.md')]), 1, /Cannot read the payload/);
   h.assertFails(h.run(root, 'spec.js', ['bogus']), 2, /Unknown spec command/);
+}
+
+// amend: replaces or adds the session's delta; refuses without a grill, an invalid delta, a finished session.
+{
+  const root = h.gitProject('gps-spec-amend-');
+  h.ok(root, 'spec.js', ['on']);
+  write(root, '.work/specs/auth/spec.md', SPEC('Auth'));
+  h.ok(root, 'start.js', ['amended']);
+  const file = path.join(root, '.scratch', 'delta.md');
+  const delta = (name) => `## MODIFIED Requirements\n\n### Requirement: Sign in\nThe system SHALL accept valid credentials.\n\n#### Scenario: ${name}\n- WHEN w\n- THEN t\n`;
+  write(root, '.scratch/delta.md', delta('First'));
+  h.assertFails(h.run(root, 'spec.js', ['amend', 'auth', '--from', file]), 1, /no saved grill yet/);
+
+  // Save the grill with a delta for auth (spec mode asks for one on Standard work).
+  const prep = h.json(root, 'write-prepare.js');
+  fs.writeFileSync(prep.payloadPath, `**Size:** Standard\n\n${prep.sections.map((x) => `## ${x}\n\n${x} content.\n`).join('\n')}\n--- spec: auth ---\n${delta('Original')}`);
+  h.ok(root, 'write-apply.js');
+  const deltaFile = path.join(h.sessionDir(root), '01-grill', 'spec', 'auth.md');
+  assert.match(fs.readFileSync(deltaFile, 'utf-8'), /Scenario: Original/);
+
+  // Replaced after validation, and recorded.
+  const res = h.json(root, 'spec.js', ['amend', 'auth', '--from', file]);
+  assert.strictEqual(res.replaced, true);
+  assert.match(fs.readFileSync(deltaFile, 'utf-8'), /Scenario: First/);
+  assert.doesNotMatch(fs.readFileSync(deltaFile, 'utf-8'), /Original/);
+  const event = h.history(root).pop();
+  assert.deepStrictEqual([event.event, event.files, event.detail], ['spec_amended', ['01-grill/spec/auth.md'], { capability: 'auth', replaced: true }]);
+
+  // A capability the session had no delta for is added; an invalid delta writes nothing.
+  write(root, '.scratch/new.md', '## Purpose\n\nShop.\n\n## ADDED Requirements\n\n### Requirement: Add\nThe cart SHALL hold items.\n\n#### Scenario: Add item\n- WHEN w\n- THEN t\n');
+  assert.strictEqual(h.json(root, 'spec.js', ['amend', 'cart', '--from', path.join(root, '.scratch', 'new.md')]).replaced, false);
+  assert.ok(fs.existsSync(path.join(h.sessionDir(root), '01-grill', 'spec', 'cart.md')));
+  write(root, '.scratch/bad.md', '## MODIFIED Requirements\n\n### Requirement: Nope\nThe system SHALL x.\n\n#### Scenario: S\n- WHEN w\n- THEN t\n');
+  h.assertFails(h.run(root, 'spec.js', ['amend', 'auth', '--from', path.join(root, '.scratch', 'bad.md')]), 1, /MODIFIED "Nope": no such requirement/);
+  assert.match(fs.readFileSync(deltaFile, 'utf-8'), /Scenario: First/);
+
+  // Usage errors and a finished session.
+  h.assertFails(h.run(root, 'spec.js', ['amend', 'auth']), 2);
+  h.assertFails(h.run(root, 'spec.js', ['amend', '--from', file]), 2);
+  h.assertFails(h.run(root, 'spec.js', ['amend', 'Bad_Name', '--from', file]), 2);
+  h.assertFails(h.run(root, 'spec.js', ['list', 'extra']), 2);
+  h.assertFails(h.run(root, 'spec.js', ['amend', 'auth', '--from', path.join(root, 'missing.md')]), 1, /Cannot read/);
+  const config = h.readConfig(root);
+  config.finished_at = new Date().toISOString(); // simulates a finished session; finish itself is covered elsewhere
+  fs.writeFileSync(h.configPath(root), JSON.stringify(config));
+  h.assertFails(h.run(root, 'spec.js', ['amend', 'auth', '--from', file]), 1, /already finished/);
 }
 
 console.log('spec.test.js: all assertions passed');

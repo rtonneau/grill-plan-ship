@@ -27,6 +27,7 @@ Interview the user until you both hold the same design. Treat it as a design tre
 - **Sharpen the language.** When a term is vague or clashes with the glossary, propose one precise word and probe it with a concrete edge case; check claims against the code.
 - **Write terms down as they settle:** `domain-doc.js glossary`, then add the term. Domain terms only.
 - **Record an ADR** only for a decision that is hard to reverse, surprising without context, and a real trade-off: `domain-doc.js adr <slug> --title "<title>"`, then 1–3 sentences.
+- **Spec mode** (`.work/specs/` exists): run `spec.js` and read the living specs of the capabilities the request touches; ask only what they leave open. Draft the spec delta (`--- spec: <capability> ---` blocks in delta syntax, or `**Spec:** No spec change: <reason>`) and show it in the design approval. For `--issue`, the expected result becomes an ADDED scenario when no requirement covers it. Small work writes a delta only when it alters an existing requirement.
 - **Done** when the frontier is empty and you could fill every section of the resume without guessing. Summarize the design and ask for approval once (host question rule): it is the one design gate of the session. Then `/gps plan`, or `/gps auto` if the user wants no more stops.
 
 **Examples:** `/gps start add-dark-mode` · `/gps start --issue crash when saving a large file`

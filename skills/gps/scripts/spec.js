@@ -6,6 +6,7 @@
  * spec.js validate [--session] [--json]         check the living specs (and the session's delta)
  * spec.js coverage [--json]                     which tickets name each delta scenario
  * spec.js baseline --from <payload> [--json]    write and commit the first living specs of an existing area
+ * spec.js amend <capability> --from <file>      replace (or add) the session's delta for a capability
  *
  * /gps spec. A baseline payload holds one block per capability:
  *   --- spec: <capability> ---
@@ -14,17 +15,20 @@
  *   ...
  *   ## Requirements
  *   ### Requirement: ... / #### Scenario: ... (living-spec syntax, not delta syntax)
+ * An amend file holds one delta (delta syntax, no marker line).
  */
 
 const fs = require('fs');
 const path = require('path');
 const { main } = require('./lib/cli');
-const { GpsError, UsageError, isSlug, toLines } = require('./lib/guard');
-const { parseSpec, validateSpec, validateDelta, renderSpec } = require('./lib/spec');
+const { GpsError, UsageError, isSlug, toLines, replaceFile } = require('./lib/guard');
+const { parseSpec, parseDelta, validateSpec, validateDelta, renderSpec } = require('./lib/spec');
 const { commitFiles } = require('./lib/git');
 const { resolveSession } = require('./lib/session-store');
+const { resolveWriteTarget } = require('./lib/write-target');
+const { recordEvent, sessionPath } = require('./lib/history');
 const {
-  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, readSessionDeltas, traceKey, tracedKeys, deltaCoverage,
+  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, readSessionDeltas, traceKey, tracedKeys, deltaCoverage,
 } = require('./lib/spec-store');
 
 const MARKER_RE = /^--- spec: (.+?) ---\s*$/;
@@ -164,19 +168,48 @@ function baseline(projectRoot, { from }) {
   };
 }
 
+function amend(projectRoot, capability, { from }) {
+  if (!capability || !from) throw new UsageError('amend needs <capability> and --from <file>.');
+  if (!isSlug(capability)) throw new UsageError(`capability "${capability}" must be a lowercase slug (letters, digits, hyphens).`);
+  if (!isSpecMode(projectRoot)) throw new GpsError('Spec mode is off (no .work/specs/).', 'Run /gps spec on.');
+  const { sessionDir, configPath, config } = resolveSession(projectRoot);
+  if (resolveWriteTarget(sessionDir).target === 'grill') throw new GpsError('This session has no saved grill yet.', 'Run /gps write first; the grill saves the delta.');
+  let text;
+  try {
+    text = fs.readFileSync(from, 'utf-8').trim();
+  } catch {
+    throw new GpsError(`Cannot read ${from}.`, 'Write the delta to that file first.');
+  }
+  const current = readLivingSpecs(projectRoot).find((l) => l.capability === capability);
+  const errors = validateDelta(parseDelta(text), current ? current.spec : null);
+  if (errors.length > 0) throw failList(`${capability}: the delta is not valid (nothing was written):`, errors, 'Fix the file and run spec.js amend again.');
+
+  const file = sessionDeltaPath(sessionDir, capability);
+  const replaced = fs.existsSync(file);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  replaceFile(file, `${text}\n`);
+  recordEvent(configPath, config, sessionDir, { event: 'spec_amended', files: [sessionPath(sessionDir, file)], detail: { capability, replaced } });
+  return {
+    text: `✅ Spec delta ${replaced ? 'replaced' : 'added'} for ${capability}: ${file}\nNext: spec.js coverage (every delta scenario must be named by a ticket)`,
+    data: { capability, path: file, replaced },
+  };
+}
+
 main({
-  usage: 'spec.js [list|on|validate [--session]|coverage|baseline --from <payload>] [--json]',
-  positionals: { min: 0, max: 1 },
+  usage: 'spec.js [list|on|validate [--session]|coverage|baseline --from <payload>|amend <capability> --from <file>] [--json]',
+  positionals: { min: 0, max: 2 },
   options: { from: 'string', session: 'boolean' },
   run({ positionals, options, projectRoot }) {
     const command = positionals[0] || 'list';
-    if (options.from && command !== 'baseline') throw new UsageError('--from only goes with baseline.');
+    if (options.from && command !== 'baseline' && command !== 'amend') throw new UsageError('--from only goes with baseline or amend.');
+    if (positionals.length > 1 && command !== 'amend') throw new UsageError(`${command} takes no argument.`);
     if (options.session && command !== 'validate') throw new UsageError('--session only goes with validate.');
     if (command === 'list') return list(projectRoot);
     if (command === 'on') return on(projectRoot);
     if (command === 'validate') return validate(projectRoot, options);
     if (command === 'coverage') return coverage(projectRoot);
     if (command === 'baseline') return baseline(projectRoot, options);
+    if (command === 'amend') return amend(projectRoot, positionals[1], options);
     throw new UsageError(`Unknown spec command "${command}".`);
   },
 });

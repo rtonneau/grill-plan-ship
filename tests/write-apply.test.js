@@ -241,4 +241,69 @@ for (const phase of ['grill', 'plan']) {
   fs.rmSync(path.dirname(wt), { recursive: true, force: true });
 }
 
+{
+  // Spec mode: delta blocks are validated and saved; without .work/specs/ a "--- spec:" line is plain content.
+  const LIVING = `# Auth\n\n## Purpose\n\nLet people sign in.\n\n## Requirements\n\n### Requirement: Sign in\nThe system SHALL accept valid credentials.\n\n#### Scenario: Valid login\n- WHEN the user gives valid credentials\n- THEN the user is signed in\n`;
+  const DELTA = (name = 'Lockout') => `## MODIFIED Requirements\n\n### Requirement: Sign in\nThe system SHALL accept valid credentials.\n\n#### Scenario: ${name}\n- WHEN three bad passwords\n- THEN the account locks\n`;
+  const specRoot = (name) => {
+    const root = h.gitProject('gps-write-spec-');
+    fs.mkdirSync(path.join(root, '.work', 'specs', 'auth'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.work', 'specs', 'auth', 'spec.md'), LIVING);
+    h.ok(root, 'start.js', [name]);
+    return root;
+  };
+  const body = (prep, size, head, tail = '') => `**Size:** ${size}\n${head}\n${prep.sections.map((x) => `## ${x}\n\n${x} content.\n`).join('\n')}${tail}`;
+  const apply = (root, text) => {
+    fs.writeFileSync(payloadPath(root), text);
+    return h.run(root, 'write-apply.js');
+  };
+  const resumePath = (root) => path.join(h.sessionDir(root), '01-grill', 'resume.md');
+
+  const root = specRoot('specced');
+  const prep = h.json(root, 'write-prepare.js');
+  const before = fs.readFileSync(resumePath(root), 'utf-8');
+
+  // Standard work with neither a delta nor "No spec change" is refused.
+  h.assertFails(apply(root, body(prep, 'Standard', '')), 1, /Spec mode: add a "--- spec: <capability> ---" delta block/);
+  // A bare "No spec change" with no reason, and one next to a block, are refused.
+  h.assertFails(apply(root, body(prep, 'Standard', '**Spec:** No spec change')), 1, /must read "No spec change: <reason>"/);
+  h.assertFails(apply(root, body(prep, 'Standard', '**Spec:** No spec change: docs only', `--- spec: auth ---\n${DELTA()}`)), 1, /contradicts/);
+  // Malformed and invalid deltas, a bad capability, a duplicate and an unfilled block, all listed, nothing written.
+  const bad = apply(root, body(prep, 'High-risk', '',
+    '--- spec: auth ---\n## MODIFIED Requirements\n\n### Requirement: Nope\nThe system SHALL x.\n\n#### Scenario: S\n- WHEN w\n- THEN t\n\n'
+    + '--- spec: auth ---\n## Requirements\n\nloose\n\n--- spec: Bad_Name ---\n' + DELTA() + '\n--- spec: cart ---\n<!-- gps:fill delta -->\n'));
+  h.assertFails(bad, 1, /nothing was written/);
+  for (const re of [/Spec "auth": MODIFIED "Nope": no such requirement/, /Spec "auth": appears twice/, /Spec "Bad_Name": the capability must be a lowercase slug/,
+    /Spec "cart" still has a placeholder/, /Spec "auth": unknown section "## Requirements"/]) assert.match(bad.err, re);
+  assert.strictEqual(fs.readFileSync(resumePath(root), 'utf-8'), before);
+  assert.ok(!fs.existsSync(path.join(h.sessionDir(root), '01-grill', 'spec')));
+  assert.ok(fs.existsSync(payloadPath(root)));
+
+  // The skeleton as is is refused; a valid delta is saved and listed in the event.
+  h.assertFails(apply(root, prep.skeleton), 1, /still has a placeholder/);
+  const good = apply(root, body(prep, 'Standard', '', `--- spec: auth ---\n${DELTA()}\n--- spec: cart ---\n## Purpose\n\nShop.\n\n## ADDED Requirements\n\n### Requirement: Add\nThe cart SHALL hold items.\n\n#### Scenario: Add item\n- WHEN w\n- THEN t\n`));
+  assert.strictEqual(good.code, 0, good.err);
+  assert.strictEqual(fs.readFileSync(path.join(h.sessionDir(root), '01-grill', 'spec', 'auth.md'), 'utf-8'), DELTA());
+  assert.ok(fs.existsSync(path.join(h.sessionDir(root), '01-grill', 'spec', 'cart.md')));
+  assert.doesNotMatch(fs.readFileSync(resumePath(root), 'utf-8'), /--- spec:|MODIFIED/);
+  assert.deepStrictEqual(h.history(root).pop().files, ['01-grill/resume.md', '01-grill/spec/auth.md', '01-grill/spec/cart.md']);
+  assert.ok(!fs.existsSync(payloadPath(root)));
+
+  // No spec change with a reason is accepted; Small work may omit both.
+  const none = specRoot('no-change');
+  const nonePrep = h.json(none, 'write-prepare.js');
+  assert.strictEqual(apply(none, body(nonePrep, 'Standard', '**Spec:** No spec change: refactor only')).code, 0);
+  assert.ok(!fs.existsSync(path.join(h.sessionDir(none), '01-grill', 'spec')));
+  const small = specRoot('small-one');
+  assert.strictEqual(apply(small, body(h.json(small, 'write-prepare.js'), 'Small', '')).code, 0);
+
+  // Spec mode off: a "--- spec:" line is ordinary content and nothing is checked.
+  const off = h.gitProject('gps-write-nospec-');
+  h.ok(off, 'start.js', ['plain']);
+  const offPrep = h.json(off, 'write-prepare.js');
+  assert.strictEqual(offPrep.specSeparator, undefined);
+  assert.strictEqual(apply(off, body(offPrep, 'Standard', '', '\n--- spec: auth ---\nnot a delta\n')).code, 0);
+  assert.ok(!fs.existsSync(path.join(h.sessionDir(off), '01-grill', 'spec')));
+}
+
 h.done('write-apply.test.js');

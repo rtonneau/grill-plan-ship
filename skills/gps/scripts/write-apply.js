@@ -21,6 +21,10 @@
  * Plan phase: then commits .work/ (the resume, plan and tickets) on its own,
  * after the branch is created; a failed commit only warns.
  *
+ * Spec mode (.work/specs/ exists), grill phase: the payload's "--- spec: <capability> ---" delta blocks
+ * (or "**Spec:** No spec change: <reason>"; Small work may omit both) are checked against
+ * the living specs and saved as 01-grill/spec/<capability>.md before resume.md.
+ *
  * Grill phase of a `kind: "issue"` session (/gps start --issue) in a GitHub project:
  * also files the GitHub issue from the resume sections and records it in
  * .session-config.json as `issue`. If gh fails nothing is written.
@@ -40,12 +44,14 @@ const {
   expectedFields,
   parsePayload,
   validatePayload,
+  validateSpecPayload,
   renderPhaseFile,
   renderTicket,
 } = require('./lib/write-payload');
 const { validateBranchName, createSessionBranch, renameBranch, remoteBranchExists, currentBranch, commitWorkDir, describeWorkCommit } = require('./lib/git');
 const { createIssue, buildIssueBody } = require('./lib/github');
 const { githubEnabled } = require('./lib/project-config');
+const { isSpecMode, readLivingSpecs, sessionDeltaPath } = require('./lib/spec-store');
 const { computeSessionState } = require('./lib/phase');
 const { GpsError, replaceFile, writeJsonAtomic } = require('./lib/guard');
 
@@ -75,7 +81,8 @@ function apply({ projectRoot, warn }) {
   }
 
   const current = loadPhaseFile(sessionDir, target, config);
-  const payload = parsePayload(fs.readFileSync(payloadPath, 'utf-8'));
+  const specMode = target === 'grill' && isSpecMode(projectRoot);
+  const payload = parsePayload(fs.readFileSync(payloadPath, 'utf-8'), { specs: specMode });
   const isUnfilled = placeholderTester(sessionDir);
   const errors = validatePayload(payload, {
     expectedHeadings: expectedHeadings(current),
@@ -83,6 +90,8 @@ function apply({ projectRoot, warn }) {
     phase: target,
     isUnfilled,
   });
+
+  if (specMode) errors.push(...validateSpecPayload(payload, { living: readLivingSpecs(projectRoot), isUnfilled }));
 
   const targetPath = phaseFilePath(sessionDir, target);
   const rendered = renderPhaseFile(current, payload.sections, payload.fields);
@@ -196,10 +205,17 @@ function apply({ projectRoot, warn }) {
     for (const stub of stubs) fs.unlinkSync(path.join(ticketsDir, stub));
   }
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  // Deltas first: resume.md is what marks the grill as written, so a failed write is retried whole.
+  const deltaFiles = payload.specs.map(({ capability, body }) => {
+    const file = sessionDeltaPath(sessionDir, capability);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    replaceFile(file, `${body}\n`);
+    return sessionPath(sessionDir, file);
+  });
   replaceFile(targetPath, rendered);
 
   if (target === 'grill') {
-    recordEvent(configPath, config, sessionDir, { event: 'grill_written', files: ['01-grill/resume.md'] });
+    recordEvent(configPath, config, sessionDir, { event: 'grill_written', files: ['01-grill/resume.md', ...deltaFiles] });
     fs.unlinkSync(payloadPath);
     const lines = [`✅ Grill written for ${sessionId}: ${targetPath}`];
     if (issue) lines.push(`📌 Issue #${issue.number}: ${issue.url}`);

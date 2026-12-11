@@ -6,7 +6,9 @@
 // "--- ticket: NN-<slug> ---" block per ticket. This module parses that
 // payload, checks it against the headings the phase file expects, and
 // renders the phase file and the
-// ticket files, so Claude never reads a template.
+// ticket files, so Claude never reads a template. In spec mode the grill
+// payload may also carry one "--- spec: <capability> ---" block per touched
+// capability: its delta, checked here and saved by write-apply.js.
 
 const fs = require('fs');
 const path = require('path');
@@ -15,7 +17,8 @@ const { parseTicketFilename } = require('./ticket-queue');
 const {
   TICKET_MODELS, TICKET_EFFORTS, MAX_EFFORT_REASON, fenceTracker, normalizeTicketModel, normalizeTicketEffort,
 } = require('./ticket-model');
-const { toLines } = require('./guard');
+const { toLines, isSlug } = require('./guard');
+const { parseDelta, validateDelta } = require('./spec');
 
 const PAYLOAD_FILENAME = '.write-payload.md';
 // Older versions generated this section; it is dropped from phase files and
@@ -24,6 +27,8 @@ const TOKEN_USAGE_HEADING = 'Token Usage';
 
 const HEADING_RE = /^## (.+?)\s*$/;
 const TICKET_SEPARATOR_RE = /^--- ticket: (.*?) ---\s*$/;
+const SPEC_SEPARATOR_RE = /^--- spec: (.*?) ---\s*$/;
+const NO_SPEC_CHANGE_RE = /^No spec change:\s*\S/i;
 // "**Label:** value" lines above the first heading, e.g. "**Estimated effort:**".
 const FIELD_RE = /^\*\*([^*]+?):\*\*\s*(.*)$/;
 const UNFILLED_RE = /<!--\s*gps:fill\b|\{\{[^}]+\}\}/;
@@ -70,24 +75,32 @@ function splitSections(text) {
 // Everything before the first ticket separator is sections (text before
 // the first heading is ignored); each separator starts a ticket whose body
 // runs to the next separator. Separators inside fenced code are content.
-function parsePayload(text) {
+// With `specs` (spec mode, grill phase) a "--- spec: <capability> ---"
+// line starts a spec block the same way.
+function parsePayload(text, { specs: specMode = false } = {}) {
   const errors = [];
   const head = [];
   const tickets = [];
-  let ticket = null;
+  const specs = [];
+  let block = null;
   const fence = fenceTracker();
 
   toLines(text).forEach((line, index) => {
-    const separator = !fence.inCode(line, index + 1) && line.match(TICKET_SEPARATOR_RE);
+    const code = fence.inCode(line, index + 1);
+    const separator = !code && line.match(TICKET_SEPARATOR_RE);
+    const specSeparator = !code && specMode && !separator && line.match(SPEC_SEPARATOR_RE);
     if (separator) {
       const name = separator[1].trim();
       if (!parseTicketFilename(`${name}.md`)) {
         errors.push(`Invalid ticket name "${name}": use NN-<slug>, e.g. 01-add-parser.`);
       }
-      ticket = { name, fileName: `${name}.md`, lines: [] };
-      tickets.push(ticket);
-    } else if (ticket) {
-      ticket.lines.push(line);
+      block = { name, fileName: `${name}.md`, lines: [] };
+      tickets.push(block);
+    } else if (specSeparator) {
+      block = { capability: specSeparator[1].trim(), lines: [] };
+      specs.push(block);
+    } else if (block) {
+      block.lines.push(line);
     } else {
       head.push(line);
     }
@@ -104,6 +117,7 @@ function parsePayload(text) {
     sections,
     fields: parseFields(preamble),
     tickets: tickets.map((t) => ({ name: t.name, fileName: t.fileName, body: t.lines.join('\n').trim() })),
+    specs: specs.map((s) => ({ capability: s.capability, body: s.lines.join('\n').trim() })),
     errors,
   };
 }
@@ -190,6 +204,39 @@ function validatePayload(payload, { expectedHeadings: expected, expectedFields: 
   return errors;
 }
 
+// Spec mode, grill phase: what the payload says about the specs. Standard
+// and High-risk work needs a delta block or "**Spec:** No spec change:
+// <reason>"; Small work may omit both. Every delta block must be a valid
+// delta against its current living spec (`living` is readLivingSpecs()).
+// Returns the problems found.
+function validateSpecPayload(payload, { living, isUnfilled }) {
+  const errors = [];
+  const noChange = payload.fields.Spec;
+  if (noChange !== undefined && !NO_SPEC_CHANGE_RE.test(noChange)) {
+    errors.push('Field "**Spec:**" must read "No spec change: <reason>".');
+  } else if (noChange !== undefined && isUnfilled(noChange)) {
+    errors.push(placeholderError('Field "**Spec:**"', noChange));
+  } else if (noChange !== undefined && payload.specs.length > 0) {
+    errors.push('"**Spec:** No spec change" contradicts the "--- spec: ---" block(s): keep one.');
+  } else if (noChange === undefined && payload.specs.length === 0 && !/^small\b/i.test(payload.fields.Size || '')) {
+    errors.push('Spec mode: add a "--- spec: <capability> ---" delta block per touched capability after the sections, or a "**Spec:** No spec change: <reason>" line before the first ## heading.');
+  }
+  const seen = new Set();
+  for (const { capability, body } of payload.specs) {
+    const label = `Spec "${capability}"`;
+    if (!isSlug(capability)) errors.push(`${label}: the capability must be a lowercase slug (letters, digits, hyphens).`);
+    if (seen.has(capability)) errors.push(`${label}: appears twice.`);
+    seen.add(capability);
+    if (!body) errors.push(`${label} is empty.`);
+    else if (isUnfilled(body)) errors.push(placeholderError(label, body));
+    else {
+      const current = living.find((l) => l.capability === capability);
+      errors.push(...validateDelta(parseDelta(body), current ? current.spec : null).map((e) => `${label}: ${e}`));
+    }
+  }
+  return errors;
+}
+
 function phaseFilePath(sessionDir, phase) {
   const { dir, file } = PHASE_FILES[phase];
   return path.join(sessionDir, dir, file);
@@ -225,11 +272,13 @@ function renderPhaseFile(currentText, sections, fields = {}) {
   return `${parts.filter(Boolean).join('\n\n')}\n`;
 }
 
+const SPEC_FILL = '<!-- gps:fill the delta for this capability: "## Purpose" (new capability only), then "## ADDED Requirements", "## MODIFIED Requirements" (the full requirement), "## REMOVED Requirements" or "## RENAMED Requirements", each requirement with SHALL/MUST and "#### Scenario:" WHEN/THEN bullets. Repeat the block per capability; delete it for "**Spec:** No spec change: <reason>" -->';
+
 // The payload for `phase` with every gap marked: the phase file's unfilled
 // header fields (after `extraFields`, e.g. the Branch line), its sections
 // with their fill hints, and for the plan one ticket block to repeat per
 // ticket. Claude replaces the markers; write-apply.js rejects any left.
-function buildSkeleton(phaseFileText, phase, extraFields = []) {
+function buildSkeleton(phaseFileText, phase, extraFields = [], { spec = false } = {}) {
   const { preamble, sections } = splitSections(phaseFileText);
   const fields = toLines(preamble).filter((line) => {
     const match = line.match(FIELD_RE);
@@ -239,6 +288,7 @@ function buildSkeleton(phaseFileText, phase, extraFields = []) {
   for (const { heading, body } of sections) {
     if (heading !== TOKEN_USAGE_HEADING) parts.push(`## ${heading}\n\n${body}`);
   }
+  if (phase === 'grill' && spec) parts.push(`--- spec: <capability> ---\n\n${SPEC_FILL}`);
   if (phase === 'plan') parts.push(`--- ticket: 01-<slug> ---\n\n${loadTemplate('02-ticket.md').trim()}`);
   return `${parts.filter(Boolean).join('\n\n')}\n`;
 }
@@ -256,6 +306,7 @@ module.exports = {
   expectedHeadings,
   expectedFields,
   validatePayload,
+  validateSpecPayload,
   phaseFilePath,
   loadPhaseFile,
   renderPhaseFile,

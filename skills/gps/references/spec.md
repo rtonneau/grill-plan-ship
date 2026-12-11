@@ -9,7 +9,7 @@
   2. Write the blocks to `.scratch/spec-baseline.md`.
   3. Show a one-screen summary (capabilities, requirement names, scenario counts) and ask once, using the host question rule, whether to write them.
   4. On yes: `spec.js baseline --from .scratch/spec-baseline.md`. It validates, refuses a capability that already has a living spec, writes `.work/specs/<capability>/spec.md` and commits only those files. If it lists errors, fix the payload and run it again.
-- A capability that already has a living spec changes only through a session's spec delta, never through baseline.
+- A capability that already has a living spec changes only through a session's spec delta, never through baseline. `spec.js amend <capability> --from <file>` replaces (or adds) the session's delta for it (delta syntax, one capability, no marker line) before the session finishes.
 
 A scenario is traced when a tracked file (usually a test) contains `scenario: <capability>/<scenario name>`.
 

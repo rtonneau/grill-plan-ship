@@ -18,6 +18,7 @@ const { main } = require('./lib/cli');
 const { resolveWriteTarget } = require('./lib/write-target');
 const { resolveSession } = require('./lib/session-store');
 const { PAYLOAD_FILENAME, loadPhaseFile, expectedHeadings, expectedFields, buildSkeleton } = require('./lib/write-payload');
+const { isSpecMode, readLivingSpecs } = require('./lib/spec-store');
 const { BRANCH_TYPES, BRANCH_PATTERN } = require('./lib/git');
 const { githubEnabled } = require('./lib/project-config');
 const { computeSessionState } = require('./lib/phase');
@@ -57,7 +58,8 @@ main({
       fields.unshift('Branch');
       extraFields.push(`**Branch:** <!-- gps:fill ${config.git.branch} to keep it, or a better ${BRANCH_PATTERN} name now that the plan says what the change is; write-apply.js renames the branch -->`);
     }
-    const skeleton = buildSkeleton(phaseFile, result.target, extraFields);
+    const specMode = result.target === 'grill' && isSpecMode(projectRoot);
+    const skeleton = buildSkeleton(phaseFile, result.target, extraFields, { spec: specMode });
 
     const lines = [
       `Pending: the ${result.target} phase of ${sessionId}.`,
@@ -71,6 +73,12 @@ main({
       lines.push('Repeat the ticket block once per approved ticket, renaming 01-<slug> (NN-<slug>, lowercase a-z 0-9 with -, _ or . between). '
         + 'Its **Model:** line takes one value, or delete the line for inherit.');
     }
+    if (specMode) {
+      const capabilities = readLivingSpecs(projectRoot).map((l) => l.capability);
+      lines.push('Spec mode: after the sections, one `--- spec: <capability> ---` block per capability the change touches, in delta syntax '
+        + `(living specs: ${capabilities.join(', ') || 'none yet'}). `
+        + 'For no spec change, delete the block and add `**Spec:** No spec change: <reason>` before the first ## heading. Small work may omit both.');
+    }
     lines.push(`Then run write-apply.js.`, '', '````markdown', skeleton.trimEnd(), '````');
 
     return {
@@ -80,6 +88,7 @@ main({
         sections: expectedHeadings(phaseFile),
         ...(fields.includes('Branch') && { branchPattern: BRANCH_PATTERN }),
         ...(result.target === 'plan' && { ticketSeparator: '--- ticket: NN-<slug> ---' }),
+        ...(specMode && { specSeparator: '--- spec: <capability> ---' }),
         skeleton,
       },
     };

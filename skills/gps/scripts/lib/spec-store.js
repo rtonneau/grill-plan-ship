@@ -30,14 +30,20 @@ function readLivingSpecs(projectRoot) {
     });
 }
 
-// [{ capability, file, text, delta }] for the session's 01-grill/spec/*.md.
-function readSessionDeltas(sessionDir) {
-  const dir = path.join(sessionDir, '01-grill', 'spec');
+const sessionDeltaPath = (sessionDir, capability) => path.join(sessionDir, '01-grill', 'spec', `${capability}.md`);
+
+// The session's existing delta files (01-grill/spec/*.md), sorted.
+function sessionDeltaPaths(sessionDir) {
+  const dir = path.dirname(sessionDeltaPath(sessionDir, 'x'));
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort().map((f) => {
-    const file = path.join(dir, f);
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort().map((f) => path.join(dir, f));
+}
+
+// [{ capability, file, text, delta }] for the session's deltas.
+function readSessionDeltas(sessionDir) {
+  return sessionDeltaPaths(sessionDir).map((file) => {
     const text = fs.readFileSync(file, 'utf-8');
-    return { capability: f.replace(/\.md$/, ''), file, text, delta: parseDelta(text) };
+    return { capability: path.basename(file, '.md'), file, text, delta: parseDelta(text) };
   });
 }
 
@@ -106,5 +112,5 @@ function deltaCoverage(sessionDir) {
 }
 
 module.exports = {
-  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, readSessionDeltas, deltaScenarios, traceKey, tracedKeys, deltaCoverage,
+  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, sessionDeltaPaths, readSessionDeltas, deltaScenarios, traceKey, tracedKeys, deltaCoverage,
 };
