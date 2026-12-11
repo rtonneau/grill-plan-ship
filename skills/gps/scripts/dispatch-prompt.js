@@ -85,7 +85,7 @@ main({
       about = scoutSubject(spec, options.area.trim(), (options.direction || '').trim());
     } else {
       const { sessionId, sessionDir, config } = resolveSession(projectRoot);
-      about = subject(role, spec, arg, sessionId, sessionDir);
+      about = subject(role, spec, arg, sessionId, sessionDir, projectRoot);
       scratchDir = scratchDirOf(sessionId, config);
     }
     if (spec.base) assertReviewBase(projectRoot, base);

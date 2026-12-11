@@ -19,7 +19,10 @@
  * - any ticket is not Done;
  * - a GitHub session's branch is not checked out;
  * - a bounded issue session gets neither --close-issue nor --keep-issue
- *   (the user's answer to "close issue #N as well?").
+ *   (the user's answer to "close issue #N as well?");
+ * - spec mode (.work/specs/ exists) and the session's spec delta (01-grill/spec/)
+ *   has a scenario no ticket's Acceptance Criteria name (planned sessions only),
+ *   or no longer applies to the living specs on the branch.
  * A bounded session (resume written, no plan) may finish with no tickets.
  *
  * Tracked changes outside .work/ block delivery until their owner reviews
@@ -35,6 +38,11 @@
  * resolves this exact session even after its pointer was removed or its
  * finished record committed. The journal is removed only after the record
  * reaches origin and the base switch succeeds. It is not cloned/published.
+ *
+ * The spec delta is merged into .work/specs/ after the delivery steps and before
+ * INDEX.md (lib/spec.js planMerge), then `spec_merged` is recorded: a retry skips
+ * the check and the merge, and a merge written but not recorded is recognized
+ * from the specs. INDEX.md and the PR body list the capabilities with +A ~M -R →N.
  *
  * When the session wrote its changelog fragment (`changelog` in the config,
  * set by changelog-apply.js), INDEX.md gets a Changelog section linking the
@@ -78,6 +86,8 @@ const { FRAGMENTS_DIR } = require('./lib/changelog-fragments');
 const { scratchSettings, githubEnabled } = require('./lib/project-config');
 const { cleanScratch, formatBytes } = require('./lib/scratch-dir');
 const { collectShortcuts, describeShortcut } = require('./lib/shortcuts');
+const { deltaCounts, describeCounts, planMerge } = require('./lib/spec');
+const { specsDir, livingSpecPath, isSpecMode, readLivingSpecs, readSessionDeltas, deltaCoverage } = require('./lib/spec-store');
 
 // Where session directories live, relative to the project root, with '/' separators.
 const SESSIONS_REL = path.relative('.', sessionsDirOf('.')).split(path.sep).join('/');
@@ -87,7 +97,7 @@ function quoteArg(value) {
   return /\s/.test(value) ? `"${value}"` : value;
 }
 
-function buildIndex(config, finishedAt, tickets, bounded, pr, events, issueResult, leftover, shortcuts) {
+function buildIndex(config, finishedAt, tickets, bounded, pr, events, issueResult, leftover, shortcuts, specs) {
   const lines = [
     `# Session Summary: ${config.feature_name}`,
     '',
@@ -110,11 +120,12 @@ function buildIndex(config, finishedAt, tickets, bounded, pr, events, issueResul
       '## Tickets',
       '',
       ...tickets.map((t) =>
-        `- ✅ ${t.num} ${t.slug} — [spec](02-plan/tickets/${path.basename(t.ticketPath)}) · ` +
+        `- ✅ ${t.num} ${t.slug} — [ticket](02-plan/tickets/${path.basename(t.ticketPath)}) · ` +
         `[log](03-implement/${t.num}-${t.slug}/commit-log.md)`),
       ''
     );
   }
+  if (specs.length > 0) lines.push(...specSection(specs));
   if (leftover.sha || !leftover.ok) lines.push(...leftoverSection(leftover));
   if (config.changelog) lines.push(...changelogSection(config.session_id, config.changelog));
   if (config.git) lines.push(...branchSection(config.git, pr));
@@ -123,6 +134,11 @@ function buildIndex(config, finishedAt, tickets, bounded, pr, events, issueResul
   lines.push(...renderTimeline(events));
   lines.push('## Next', '', 'Start a new feature with /gps start <next-feature>', '');
   return lines.join('\n');
+}
+
+// One line per capability the session's spec delta changes.
+function specSection(specs) {
+  return ['## Spec changes', '', ...specs.map((s) => `- ${s.capability} ${describeCounts(s)}`), ''];
 }
 
 function shortcutsSection(shortcuts) {
@@ -207,7 +223,7 @@ function problemStatement(sessionDir) {
   }
 }
 
-function buildPrBody(projectRoot, sessionDir, config, tickets, bounded, shortcuts) {
+function buildPrBody(projectRoot, sessionDir, config, tickets, bounded, shortcuts, specs) {
   const { branch, base_branch: base } = config.git;
   const commits = commitsBetween(projectRoot, base, branch);
   const lines = [
@@ -222,6 +238,7 @@ function buildPrBody(projectRoot, sessionDir, config, tickets, bounded, shortcut
       ? ['Bounded session: no plan or tickets.']
       : tickets.map((t) => `- [x] ${t.num} ${t.slug}`)),
     '',
+    ...(specs.length > 0 ? specSection(specs) : []),
     '## Commits',
     '',
     ...(commits.length > 0 ? commits.map((c) => `- ${c}`) : ['None.']),
@@ -238,9 +255,9 @@ function buildPrBody(projectRoot, sessionDir, config, tickets, bounded, shortcut
 // Pushes the session branch and opens its PR (GitHub sessions only).
 // `prTitle`, when given, is the clean one-line summary Claude wrote for
 // what the session ended up doing; it replaces the raw feature name.
-function openSessionPr(projectRoot, sessionDir, config, tickets, bounded, prTitle, shortcuts) {
+function openSessionPr(projectRoot, sessionDir, config, tickets, bounded, prTitle, shortcuts, specs) {
   const title = `${branchType(config.git.branch)}: ${prTitle || config.feature_name}`;
-  const body = buildPrBody(projectRoot, sessionDir, config, tickets, bounded, shortcuts);
+  const body = buildPrBody(projectRoot, sessionDir, config, tickets, bounded, shortcuts, specs);
   return openPullRequest(projectRoot, config.git, { title, body });
 }
 
@@ -303,6 +320,36 @@ function wrapUpIssue(projectRoot, sessionDir, configPath, config, close, journal
   return result;
 }
 
+// What merging the session's spec delta into the living specs on this branch
+// does (lib/spec.js planMerge); throws, changing nothing, when it no longer applies.
+function planSpecMerge(projectRoot, deltas) {
+  const plan = planMerge(readLivingSpecs(projectRoot), deltas);
+  if (plan.errors.length > 0) {
+    throw new GpsError(`The spec delta no longer applies to the living specs on this branch; nothing was changed:\n${plan.errors.map((e) => `  - ${e}`).join('\n')}`,
+      'If the base branch changed the specs, fix the delta with spec.js amend <capability> --from <file>, then run /gps finish again.');
+  }
+  return plan;
+}
+
+// Merges the delta into .work/specs/ and records it. A retry that finds
+// `spec_merged` does nothing; one that finds the specs already merged only records.
+function mergeSpecs(projectRoot, sessionDir, configPath, config, deltas) {
+  if (deltas.length === 0 || hasEvent(config, 'spec_merged')) return;
+  for (const { capability, text } of planSpecMerge(projectRoot, deltas).writes) {
+    const file = livingSpecPath(projectRoot, capability);
+    if (text === null) {
+      fs.rmSync(file, { force: true });
+      try { fs.rmdirSync(path.dirname(file)); } catch { /* other files in it stay */ }
+    } else {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      replaceFile(file, text);
+    }
+  }
+  // An empty .work/specs/ is not tracked by git, and spec mode would be off in the next checkout.
+  if (fs.readdirSync(specsDir(projectRoot)).length === 0) fs.writeFileSync(path.join(specsDir(projectRoot), '.gitkeep'), '');
+  recordEvent(configPath, config, sessionDir, { event: 'spec_merged', detail: { capabilities: deltas.map((d) => d.capability) } });
+}
+
 // Refuses, changing nothing, unless the session can be finished.
 function checkFinishable(projectRoot, sessionId, sessionDir, config, options, recovering = false) {
   if (isFinished(config) && !recovering) {
@@ -337,7 +384,19 @@ function checkFinishable(projectRoot, sessionId, sessionDir, config, options, re
     throw new GpsError(`Session ${sessionId} reports issue #${config.issue.number}; nothing was changed.`,
       `Ask the user "Close issue #${config.issue.number} as well?", then run finish.js --close-issue (yes) or --keep-issue (no).`);
   }
-  return { tickets, bounded: writeTarget.reason === 'plan-not-started' };
+  const bounded = writeTarget.reason === 'plan-not-started';
+  // Spec mode: the delta's scenarios are covered (a bounded session has no tickets to name them)
+  // and it still applies. Once merged, the specs hold its result and it no longer applies to them.
+  const deltas = isSpecMode(projectRoot) ? readSessionDeltas(sessionDir) : [];
+  if (deltas.length > 0 && !hasEvent(config, 'spec_merged')) {
+    const uncovered = bounded ? [] : deltaCoverage(sessionDir).uncovered;
+    if (uncovered.length > 0) {
+      throw new GpsError(`${uncovered.length} spec delta scenario(s) named by no Done ticket's Acceptance Criteria: ${uncovered.join(', ')}. Nothing was changed.`,
+        'Name each as `<capability>/<scenario>` (in backticks, exact) in a ticket\'s Acceptance Criteria, or drop it from the delta with spec.js amend <capability> --from <file>, then run /gps finish again.');
+    }
+    planSpecMerge(projectRoot, deltas);
+  }
+  return { tickets, bounded, deltas };
 }
 
 function finishSession({ options, projectRoot, warn }) {
@@ -387,7 +446,8 @@ function finishSession({ options, projectRoot, warn }) {
     session = resolveSession(projectRoot);
   }
   const { sessionsDir, sessionId, sessionDir, configPath, config } = session;
-  const { tickets, bounded } = checkFinishable(projectRoot, sessionId, sessionDir, config, options, Boolean(journal));
+  const { tickets, bounded, deltas } = checkFinishable(projectRoot, sessionId, sessionDir, config, options, Boolean(journal));
+  const specs = deltas.map(({ capability, delta }) => ({ capability, ...deltaCounts(delta) }));
   const boundedIssue = Boolean(config.issue) && !config.git;
   if (!boundedIssue && (options['close-issue'] || options['keep-issue'])) {
     warn(`--${options['close-issue'] ? 'close' : 'keep'}-issue ignored: ${config.issue
@@ -422,7 +482,7 @@ function finishSession({ options, projectRoot, warn }) {
   const deliver = Boolean(config.git) && (!worktreePath || githubEnabled(projectRoot));
   let pr = null;
   if (deliver) {
-    pr = openSessionPr(projectRoot, sessionDir, config, tickets, bounded, options.title && options.title.trim(), shortcuts);
+    pr = openSessionPr(projectRoot, sessionDir, config, tickets, bounded, options.title && options.title.trim(), shortcuts, specs);
     if (!pr.ok) throw new GpsError(`Delivery ${pr.step} failed: ${pr.reason}. The session remains recoverable.`, 'Run /gps finish again after fixing the cause.');
     if (pr.ok) {
       // Saved at once, so a finish interrupted after this point reuses the
@@ -441,13 +501,15 @@ function finishSession({ options, projectRoot, warn }) {
       'The session remains open. Fix the cause, then run /gps finish again.');
   }
 
+  mergeSpecs(projectRoot, sessionDir, configPath, config, deltas);
+
   const finishedAt = config.finished_at || journal.finishedAt;
   const events = [
     ...getHistory(config),
     ...(!hasEvent(config, 'session_finished') ? [{ at: finishedAt, event: 'session_finished', phase: 'finished', files: ['INDEX.md'] }] : []),
   ];
   const indexPath = path.join(sessionDir, 'INDEX.md');
-  replaceFile(indexPath, buildIndex(config, finishedAt, tickets, bounded, pr, events, issueResult, leftover, shortcuts));
+  replaceFile(indexPath, buildIndex(config, finishedAt, tickets, bounded, pr, events, issueResult, leftover, shortcuts, specs));
 
   config.finished_at = finishedAt;
   writeJsonAtomic(configPath, config);
@@ -510,6 +572,7 @@ function finishSession({ options, projectRoot, warn }) {
     lines.push(`🧹 Scratch: ${what}, freed ${formatBytes(scratch.freedBytes)} (policy ${scratch.policy})`);
   }
   for (const failure of scratch.failures) warn(`Scratch cleanup left ${failure.path} behind (${failure.reason}).`);
+  if (specs.length > 0) lines.push(`📐 Spec merged into .work/specs/: ${specs.map((c) => `${c.capability} ${describeCounts(c)}`).join(', ')}`);
   if (config.changelog) {
     const { bump, bullets } = config.changelog;
     lines.push(`📝 Changelog: ${bump}${typeof bullets === 'number' ? ` (${bullets} bullet(s))` : ''}`);
@@ -555,6 +618,7 @@ function finishSession({ options, projectRoot, warn }) {
     text: lines.join('\n'),
     data: {
       sessionId, indexPath, finishedAt, leftover, record, pr, back, issue: issueResult, shortcuts,
+      ...(specs.length > 0 && { spec: specs }),
       scratch: { policy: scratch.policy, removed: scratch.removed, freedBytes: scratch.freedBytes, failures: scratch.failures },
       unfinished: unfinished.map((s) => s.sessionId),
     },

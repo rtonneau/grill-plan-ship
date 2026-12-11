@@ -96,7 +96,7 @@ const h = require('./helpers');
   assert.strictEqual(h.git(root, 'log', '-2', '--format=%s'), `chore(gps): finish ${id}\nchore: reviewed hook output`);
   assert.strictEqual(h.git(root, 'status', '--porcelain', '--', '.work'), '', 'INDEX.md and the finished state are committed');
   const index = fs.readFileSync(indexPath, 'utf-8');
-  assert.match(index, /✅ 01 a — \[spec\]\(02-plan\/tickets\/01-a\.md\) · \[log\]\(03-implement\/01-a\/commit-log\.md\)/);
+  assert.match(index, /✅ 01 a — \[ticket\]\(02-plan\/tickets\/01-a\.md\) · \[log\]\(03-implement\/01-a\/commit-log\.md\)/);
   assert.match(index, /✅ 02 b/);
   assert.doesNotMatch(index, /## Remaining changes/);
   assert.match(index, /## Timeline[\s\S]*\| session_finished \|/);
@@ -370,6 +370,152 @@ const indexOf = (root) => fs.readFileSync(path.join(h.sessionsDir(root), fs.read
   assert.doesNotMatch(res.out, /Shortcuts|\/idea capture/);
   assert.match(res.out, /Session complete/);
   assert.doesNotMatch(indexOf(root), /## Shortcuts/);
+}
+
+// Spec mode (.work/specs/ exists): coverage and re-validation before anything is committed,
+// then the delta is merged into the living specs and committed with the session record.
+const write = (root, rel, text) => {
+  fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+  fs.writeFileSync(path.join(root, rel), text);
+};
+const SPEC_AUTH = '# Auth\n\n## Purpose\n\nLet people sign in.\n\n## Requirements\n\n'
+  + '### Requirement: Sign in\nThe system SHALL accept valid credentials.\n\n#### Scenario: Valid login\n- WHEN the user gives valid credentials\n- THEN the user is signed in\n\n'
+  + '### Requirement: Old name\nThe system SHALL expire idle sessions.\n\n#### Scenario: Idle\n- WHEN a session is idle\n- THEN it expires\n';
+const SPEC_LEGACY = '# Legacy\n\n## Purpose\n\nOld behavior.\n\n## Requirements\n\n### Requirement: Legacy login\nThe system SHALL keep the old login.\n\n#### Scenario: Old\n- WHEN w\n- THEN t\n';
+const DELTA_AUTH = '## RENAMED Requirements\n\n- FROM: Old name\n- TO: Session expiry\n\n'
+  + '## MODIFIED Requirements\n\n### Requirement: Sign in\nThe system SHALL accept valid credentials and lock after three bad passwords.\n\n'
+  + '#### Scenario: Valid login\n- WHEN the user gives valid credentials\n- THEN the user is signed in\n\n#### Scenario: Lockout\n- WHEN three bad passwords arrive\n- THEN the account locks\n\n'
+  + '## ADDED Requirements\n\n### Requirement: Audit\nThe system SHALL log every sign-in.\n\n#### Scenario: Logged\n- WHEN a user signs in\n- THEN an entry is written\n';
+const DELTA_CART = '## Purpose\n\nShop.\n\n## ADDED Requirements\n\n### Requirement: Add item\nThe cart SHALL hold items.\n\n#### Scenario: Add item\n- WHEN an item is added\n- THEN the cart holds it\n';
+const DELTA_LEGACY = '## REMOVED Requirements\n\n### Requirement: Legacy login\nSuperseded by Sign in.\n';
+const CRITERIA = '**Acceptance Criteria:**\n- [ ] `auth/Valid login` and `auth/Lockout` hold\n- [ ] `auth/Logged` is written; `cart/Add item` works\n\n**Notes:**\n\nNone.';
+
+// Saves the grill with spec blocks; `head` goes before the first heading.
+function specGrill(root, size, blocks = '', head = '') {
+  const prep = h.json(root, 'write-prepare.js');
+  const fields = prep.fields.map((f) => `**${f}:** ${f === 'Size' ? size : 'Filled.'}\n`).join('');
+  fs.writeFileSync(prep.payloadPath, `${fields}${head}\n${prep.sections.map((x) => `## ${x}\n\n${x} content.\n`).join('\n')}\n${blocks}`);
+  return h.ok(root, 'write-apply.js');
+}
+const specProject = (prefix) => {
+  const root = h.gitProject(prefix);
+  write(root, '.work/specs/auth/spec.md', SPEC_AUTH);
+  write(root, '.work/specs/legacy/spec.md', SPEC_LEGACY);
+  return root;
+};
+const specEvents = (root, id) => JSON.parse(fs.readFileSync(path.join(h.sessionsDir(root), id, '.session-config.json'), 'utf-8')).history.map((e) => e.event);
+const livingText = (root, capability) => fs.readFileSync(path.join(root, '.work', 'specs', capability, 'spec.md'), 'utf-8');
+
+{
+  // A planned session with a delta over three capabilities, every ticket Done.
+  const built = () => {
+    const root = specProject('gps-fin-spec-src-');
+    h.ok(root, 'start.js', ['specced']);
+    specGrill(root, 'Standard', `--- spec: auth ---\n${DELTA_AUTH}\n--- spec: cart ---\n${DELTA_CART}\n--- spec: legacy ---\n${DELTA_LEGACY}`);
+    h.writePlan(root, [{ slug: 'a', body: CRITERIA }]);
+    h.completeTicket(root, 1, 'a');
+    return { root };
+  };
+  const ready = () => h.copyFixture('finish-spec', 'gps-fin-spec-', built).root;
+  const ticketOf = (root) => path.join(h.sessionDir(root), '02-plan', 'tickets', '01-a.md');
+
+  // A scenario no ticket names (exactly, case matters; a longer name is another scenario) refuses, listing each, before anything changes.
+  const root = ready();
+  const id = h.currentSession(root);
+  const ticket = fs.readFileSync(ticketOf(root), 'utf-8');
+  fs.writeFileSync(ticketOf(root), ticket.replace('`auth/Valid login` and `auth/Lockout` hold', '`auth/Valid login` and `auth/Lockout again` hold').replace('`auth/Logged` is', '`auth/logged` is'));
+  const head = h.git(root, 'rev-parse', 'HEAD');
+  const before = fs.readFileSync(h.configPath(root), 'utf-8');
+  const refused = h.run(root, 'finish.js');
+  h.assertFails(refused, 1, /2 spec delta scenario\(s\) named by no Done ticket's Acceptance Criteria: auth\/Logged, auth\/Lockout\. Nothing was changed/);
+  assert.match(refused.err, /spec\.js amend <capability> --from <file>/);
+  assert.strictEqual(h.git(root, 'rev-parse', 'HEAD'), head);
+  assert.strictEqual(fs.readFileSync(h.configPath(root), 'utf-8'), before);
+  assert.strictEqual(livingText(root, 'auth'), SPEC_AUTH);
+  assert.ok(!fs.existsSync(path.join(root, '.work', 'specs', 'cart')));
+  assert.ok(!fs.existsSync(path.join(h.sessionDir(root), 'INDEX.md')));
+  assert.strictEqual(h.currentSession(root), id);
+
+  // Covered: finish merges the delta, creating, changing and deleting spec files.
+  fs.writeFileSync(ticketOf(root), ticket);
+  const res = h.ok(root, 'finish.js');
+  assert.match(res.out, /📐 Spec merged into \.work\/specs\/: auth \+1 ~1 -0 →1, cart \+1 ~0 -0 →0, legacy \+0 ~0 -1 →0/);
+  const auth = livingText(root, 'auth');
+  assert.match(auth, /### Requirement: Session expiry\n\nThe system SHALL expire idle sessions\./);
+  assert.doesNotMatch(auth, /Old name/);
+  assert.match(auth, /accept valid credentials and lock after three bad passwords/);
+  assert.match(auth, /### Requirement: Audit/);
+  assert.match(livingText(root, 'cart'), /^# Cart\n\n## Purpose\n\nShop\.\n\n## Requirements\n\n### Requirement: Add item/);
+  assert.ok(!fs.existsSync(path.join(root, '.work', 'specs', 'legacy')), 'a merge that leaves no requirement deletes the file');
+  assert.match(h.ok(root, 'spec.js', ['validate']).out, /2 living specs valid/);
+  assert.strictEqual(specEvents(root, id).filter((e) => e === 'spec_merged').length, 1);
+  assert.ok(specEvents(root, id).indexOf('spec_merged') < specEvents(root, id).indexOf('session_finished'));
+
+  // The session's finish commit holds the merged specs; INDEX.md lists the counts.
+  assert.strictEqual(h.git(root, 'log', '-1', '--format=%s'), `chore(gps): finish ${id}`);
+  const files = h.git(root, 'show', '--name-only', '--format=', 'HEAD').split('\n');
+  for (const file of ['.work/specs/auth/spec.md', '.work/specs/cart/spec.md', '.work/specs/legacy/spec.md']) assert.ok(files.includes(file), file);
+  assert.strictEqual(h.git(root, 'status', '--porcelain', '--', '.work'), '');
+  const index = indexOf(root);
+  assert.match(index, /## Spec changes\n\n- auth \+1 ~1 -0 →1\n- cart \+1 ~0 -0 →0\n- legacy \+0 ~0 -1 →0\n/);
+  assert.match(index, /\| spec_merged \|/);
+
+  // A living spec changed on the branch after the grill (a newer base merged in): refuses with the errors.
+  const moved = ready();
+  write(moved, '.work/specs/auth/spec.md', SPEC_AUTH.replace('### Requirement: Sign in', '### Requirement: Log in').replace('### Requirement: Old name', '### Requirement: Idle expiry'));
+  const movedHead = h.git(moved, 'rev-parse', 'HEAD');
+  const stale = h.run(moved, 'finish.js');
+  h.assertFails(stale, 1, /The spec delta no longer applies to the living specs on this branch; nothing was changed/);
+  assert.match(stale.err, /auth: RENAMED FROM "Old name": no such requirement/);
+  assert.match(stale.err, /auth: MODIFIED "Sign in": no such requirement/);
+  assert.doesNotMatch(stale.err, /cart:|legacy:/);
+  assert.match(stale.err, /spec\.js amend <capability> --from <file>/);
+  assert.strictEqual(h.git(moved, 'rev-parse', 'HEAD'), movedHead);
+  assert.ok(!fs.existsSync(path.join(moved, '.work', 'specs', 'cart')));
+  assert.ok(!fs.existsSync(path.join(h.sessionDir(moved), 'INDEX.md')));
+
+  // The hint works: amend the delta to the new base, then finish merges it.
+  const amended = '## MODIFIED Requirements\n\n### Requirement: Log in\nThe system SHALL lock after three bad passwords.\n\n#### Scenario: Lockout\n- WHEN three bad passwords arrive\n- THEN the account locks\n';
+  write(moved, '.scratch/amended.md', amended);
+  h.ok(moved, 'spec.js', ['amend', 'auth', '--from', path.join(moved, '.scratch', 'amended.md')]);
+  const dropped = ticket.replace(/- \[ \] `auth\/Logged`.*\n/, '- [ ] `cart/Add item` works\n');
+  assert.notStrictEqual(dropped, ticket, 'the ticket drops auth/Logged');
+  fs.writeFileSync(ticketOf(moved), dropped);
+  h.json(moved, 'finish.js');
+  assert.match(livingText(moved, 'auth'), /Requirement: Log in\n\nThe system SHALL lock after three bad passwords\./);
+}
+
+{
+  // A bounded (Small) session: the delta merges, and no ticket has to name its scenarios.
+  const root = specProject('gps-fin-spec-small-');
+  h.ok(root, 'start.js', ['small']);
+  specGrill(root, 'Small', `--- spec: auth ---\n${DELTA_AUTH}`);
+  const data = h.json(root, 'finish.js');
+  assert.deepStrictEqual(data.spec, [{ capability: 'auth', added: 1, modified: 1, removed: 0, renamed: 1 }]);
+  assert.match(livingText(root, 'auth'), /### Requirement: Audit/);
+  assert.match(indexOf(root), /Complete \(bounded: no plan or tickets\)[\s\S]*## Spec changes\n\n- auth \+1 ~1 -0 →1\n/);
+  assert.match(h.git(root, 'show', '--name-only', '--format=', 'HEAD'), /^\.work\/specs\/auth\/spec\.md$/m);
+
+  // The last requirement of the only capability removed: the file goes, spec mode stays on.
+  const only = h.gitProject('gps-fin-spec-last-');
+  write(only, '.work/specs/legacy/spec.md', SPEC_LEGACY);
+  h.ok(only, 'start.js', ['last']);
+  specGrill(only, 'Small', `--- spec: legacy ---\n${DELTA_LEGACY}`);
+  h.ok(only, 'finish.js');
+  assert.ok(!fs.existsSync(path.join(only, '.work', 'specs', 'legacy')));
+  assert.ok(fs.existsSync(path.join(only, '.work', 'specs', '.gitkeep')));
+  assert.match(h.git(only, 'ls-files', '.work/specs'), /\.gitkeep/);
+}
+
+{
+  // Spec mode without a delta (Small work may omit it): nothing about specs in the output, INDEX.md or --json.
+  const root = specProject('gps-fin-spec-none-');
+  h.ok(root, 'start.js', ['nodelta']);
+  specGrill(root, 'Small');
+  const data = h.json(root, 'finish.js');
+  assert.ok(!('spec' in data));
+  assert.doesNotMatch(indexOf(root), /Spec changes|spec_merged/);
+  assert.strictEqual(livingText(root, 'auth'), SPEC_AUTH);
 }
 
 h.done('finish.test.js');

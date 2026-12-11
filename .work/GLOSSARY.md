@@ -78,3 +78,30 @@ _Avoid_: tech debt (alone), TODO, ponytail comment
 **Fuzz seed**:
 The number that fixes the random inputs of a fuzz test run, printed by every run so a failure replays exactly.
 _Avoid_: random seed (alone)
+
+**Living spec**:
+The committed description of how the project behaves now, one `.work/specs/<capability>/spec.md` per capability, in OpenSpec syntax. Spec mode is on when `.work/specs/` exists.
+_Avoid_: spec (alone; a ticket is not a spec), OpenSpec spec
+
+**Capability**:
+One area of behavior with its own living spec file, named in kebab-case (e.g. `session-state`).
+_Avoid_: domain, module, feature
+
+**Spec delta**:
+A session's proposed change to the living specs: `## ADDED`, `## MODIFIED` and `## REMOVED Requirements` per capability, agreed in the grill and merged into the living specs by `/gps finish`.
+_Avoid_: delta spec, spec diff, change spec
+
+**Requirement**:
+One `### Requirement: <name>` block of a living spec: a SHALL/MUST statement with at least one Scenario. Its name is its identity for MODIFIED and REMOVED.
+
+**Scenario**:
+One `#### Scenario: <name>` under a Requirement: WHEN/THEN bullets that a ticket's Acceptance Criteria name and a reviewer checks the diff against.
+_Avoid_: test case, example
+
+**Spec baseline**:
+Living specs drafted from existing code by `/gps spec baseline`, approved once from a summary and committed outside any session.
+_Avoid_: spec bootstrap, reverse spec
+
+**Scenario trace**:
+A test's reference to the Scenario it checks, written `scenario: <capability>/<scenario name>` in a comment or the test title. Optional; `/gps spec` reports traced and untraced scenarios and nothing blocks on it.
+_Avoid_: test link, coverage tag

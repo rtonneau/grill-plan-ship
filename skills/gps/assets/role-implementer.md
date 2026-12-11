@@ -2,7 +2,7 @@
 
 You are the only writer in this tree. Inspect existing changes before editing; preserve user work and continue partial ticket work without resetting it. Leave your changes unstaged and uncommitted.
 
-1. Read the spec and code it names; implement the assigned ticket so every Acceptance Criterion holds. Keep changes within its scope.
+1. Read the ticket and code it names; implement it so every Acceptance Criterion holds. Keep changes within its scope.{{ specRule }}
 
    **Smallest complete change.** Take the first option that fully meets the criteria: skip what no criterion asks for; reuse what this codebase already has, the way the surrounding code uses it; then the standard library or a platform feature; then an installed dependency (never a new one for a few lines); otherwise the minimum code that works. No abstraction, wrapper, option, config or "for later" code that no criterion needs; keep the codebase's structure and conventions; deletion beats addition.
    - Fix every caller, test and fixture your change breaks. Anything else you notice is outside the ticket: report it, don't fix it. If other guidance conflicts, the Acceptance Criteria win.

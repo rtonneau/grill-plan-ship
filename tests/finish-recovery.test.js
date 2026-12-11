@@ -4,7 +4,21 @@ const fs = require('fs');
 const path = require('path');
 const h = require('./helpers');
 
-function fixture(name, issue = false) {
+// Spec mode: one living spec, and a delta that modifies a requirement and adds one.
+const LIVING = '# Auth\n\n## Purpose\n\nLet people sign in.\n\n## Requirements\n\n### Requirement: Sign in\nThe system SHALL accept valid credentials.\n\n#### Scenario: Valid login\n- WHEN the user gives valid credentials\n- THEN the user is signed in\n';
+const DELTA = '## MODIFIED Requirements\n\n### Requirement: Sign in\nThe system SHALL accept valid credentials and lock after three bad passwords.\n\n#### Scenario: Valid login\n- WHEN the user gives valid credentials\n- THEN the user is signed in\n\n#### Scenario: Lockout\n- WHEN three bad passwords arrive\n- THEN the account locks\n\n'
+  + '## ADDED Requirements\n\n### Requirement: Audit\nThe system SHALL log every sign-in.\n\n#### Scenario: Logged\n- WHEN a user signs in\n- THEN an entry is written\n';
+const CRITERIA = '**Acceptance Criteria:**\n- [ ] `auth/Valid login`, `auth/Lockout` and `auth/Logged` hold\n';
+
+// Saves the spec-mode grill (Standard size, one delta block for auth).
+function specGrill(root, env) {
+  const prep = h.json(root, 'write-prepare.js', [], env);
+  const fields = prep.fields.map((f) => `**${f}:** ${f === 'Size' ? 'Standard' : 'Filled.'}\n`).join('');
+  fs.writeFileSync(prep.payloadPath, `${fields}\n${prep.sections.map((x) => `## ${x}\n\n${x} content.\n`).join('\n')}\n--- spec: auth ---\n${DELTA}`);
+  h.ok(root, 'write-apply.js', [], env);
+}
+
+function fixture(name, issue = false, spec = false) {
   const root = h.gitProject(`gps-finish-${name}-`);
   const remote = h.tempProject('gps-finish-remote-');
   h.git(remote, 'init', '--bare', '-q');
@@ -32,21 +46,28 @@ if (args[1] === 'view') {
   process.exit(0);
 }
 if (args[1] === 'create') {
+  const bodyAt = args.indexOf('--body-file');
+  if (bodyAt >= 0) fs.writeFileSync(file + '.body', fs.readFileSync(args[bodyAt + 1]));
   if (process.env.FAIL_CREATE) { console.error('create denied'); process.exit(1); }
   console.log('https://github.com/fixture/finish/' + (args[0] === 'issue' ? 'issues' : 'pull') + '/1');
 }
 `);
   const env = { GPS_GH_BIN: stub };
+  if (spec) {
+    fs.mkdirSync(path.join(root, '.work', 'specs', 'auth'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.work', 'specs', 'auth', 'spec.md'), LIVING);
+  }
   h.ok(root, 'start.js', [...(issue ? ['--issue'] : []), name], env);
-  h.writeGrill(root, {}, env);
+  if (spec) specGrill(root, env);
+  else h.writeGrill(root, {}, env);
   if (!issue) {
-    h.writePlan(root, ['a'], { branch: `feat/${name}` }, env);
+    h.writePlan(root, [spec ? { slug: 'a', body: CRITERIA } : 'a'], { branch: `feat/${name}` }, env);
     h.completeTicket(root, 1, 'a', env);
   }
   const id = h.currentSession(root);
   env.FIXTURE_SESSION = id;
   const configPath = h.configPath(root);
-  return { root, remote, env, id, configPath, calls: () => JSON.parse(fs.readFileSync(calls)) };
+  return { root, remote, env, id, configPath, calls: () => JSON.parse(fs.readFileSync(calls)), prBody: () => fs.readFileSync(calls + '.body', 'utf-8') };
 }
 
 {
@@ -60,6 +81,7 @@ if (args[1] === 'create') {
   h.git(f.root, 'remote', 'set-url', '--push', 'origin', f.remote);
   h.ok(f.root, 'finish.js', [], f.env);
   assert.strictEqual(f.calls().filter(a => a[1] === 'create').length, 1);
+  assert.doesNotMatch(f.prBody(), /Spec changes/, 'no spec mode: no spec section');
 }
 
 {
@@ -158,6 +180,59 @@ fs.writeFileSync = function(file, content, ...args) {
   h.assertFails(h.run(root, 'ticket-complete.js', ['1', '--message', 'fix: a', '--file', 'a.js']), 1, /config.*object|invalid.*config/i);
   assert.strictEqual(h.git(root, 'rev-parse', 'HEAD'), head);
   assert.strictEqual(fs.readFileSync(configPath, 'utf8'), '[]');
+}
+
+{
+  // The delta merges once: a retry after the merge was recorded skips the check and the merge.
+  const f = fixture('spec-recorded', false, true);
+  const specFile = path.join(f.root, '.work', 'specs', 'auth', 'spec.md');
+  const hook = path.join(f.root, '.git', 'hooks', 'pre-commit');
+  fs.writeFileSync(hook, '#!/bin/sh\necho record-denied >&2\nexit 1\n', { mode: 0o755 });
+  h.assertFails(h.run(f.root, 'finish.js', [], f.env), 1, /record.*failed|record-denied/i);
+  assert.match(fs.readFileSync(specFile, 'utf-8'), /### Requirement: Audit/, 'merged before the record commit');
+  assert.match(f.prBody(), /## Spec changes\n\n- auth \+1 ~1 -0 →0\n/);
+  assert.ok(JSON.parse(fs.readFileSync(f.configPath)).history.some(e => e.event === 'spec_merged'));
+
+  // The living spec changes so that the delta no longer applies: the retry neither re-validates nor merges again.
+  const other = LIVING.replace('Sign in', 'Log in');
+  fs.writeFileSync(specFile, other);
+  fs.unlinkSync(hook);
+  h.ok(f.root, 'finish.js', [], f.env);
+  h.git(f.root, 'switch', '-q', 'feat/spec-recorded');
+  assert.strictEqual(h.git(f.root, 'show', 'HEAD:.work/specs/auth/spec.md').replace(/\r/g, ''), other.trim(), 'the retry left the spec alone, and committed it');
+  assert.strictEqual(JSON.parse(fs.readFileSync(f.configPath)).history.filter(e => e.event === 'spec_merged').length, 1);
+  assert.strictEqual(f.calls().filter(a => a[1] === 'create').length, 1);
+}
+
+{
+  // A crash after the specs were written and before spec_merged was recorded: the retry
+  // sees the specs already merged, records the event and merges nothing twice.
+  const f = fixture('spec-crash', false, true);
+  const shim = path.join(f.remote, 'spec-interrupt.js');
+  fs.writeFileSync(shim, `
+const fs = require('fs');
+const real = fs.writeFileSync;
+fs.writeFileSync = function(file, content, ...args) {
+  if (String(file).includes('.session-config.json') && String(content).includes('"event": "spec_merged"')) process.exit(77);
+  return real.call(this, file, content, ...args);
+};
+`);
+  const interrupted = h.run(f.root, 'finish.js', [], { ...f.env, NODE_OPTIONS: `--require "${shim.replace(/\\/g, '/')}"` });
+  assert.strictEqual(interrupted.code, 77, interrupted.err);
+  const specFile = path.join(f.root, '.work', 'specs', 'auth', 'spec.md');
+  const merged = fs.readFileSync(specFile, 'utf-8');
+  assert.match(merged, /### Requirement: Audit/);
+  assert.ok(!JSON.parse(fs.readFileSync(f.configPath)).history.some(e => e.event === 'spec_merged'));
+
+  const res = h.ok(f.root, 'finish.js', [], f.env);
+  assert.match(res.out, /📐 Spec merged into \.work\/specs\/: auth \+1 ~1 -0 →0/);
+  assert.strictEqual(h.git(f.root, 'branch', '--show-current'), 'main');
+  h.git(f.root, 'switch', '-q', 'feat/spec-crash');
+  assert.strictEqual(h.git(f.root, 'show', 'HEAD:.work/specs/auth/spec.md').replace(/\r/g, ''), merged.trim(), 'merged once, not twice');
+  assert.strictEqual((merged.match(/### Requirement: Audit/g) || []).length, 1);
+  assert.strictEqual(JSON.parse(fs.readFileSync(f.configPath)).history.filter(e => e.event === 'spec_merged').length, 1);
+  assert.match(h.git(f.root, 'show', '--name-only', '--format=', 'HEAD'), /^\.work\/specs\/auth\/spec\.md$/m);
+  assert.strictEqual(f.calls().filter(a => a[1] === 'create').length, 1);
 }
 
 h.done('finish-recovery.test.js');

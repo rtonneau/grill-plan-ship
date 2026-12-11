@@ -18,10 +18,23 @@ const { readHandoff } = require('./handoff');
 const { getHistory } = require('./history');
 const { withTicketStates } = require('./ticket-state');
 const { mdCell, readJsonOrNull } = require('./guard');
+const { isSpecMode, readSessionDeltas } = require('./spec-store');
+const { deltaCounts, describeCounts } = require('./spec');
+
+// The session's spec delta as counts per capability, with totals; null outside
+// spec mode or without a delta.
+function summarizeSpec(projectRoot, sessionDir) {
+  if (!isSpecMode(projectRoot)) return null;
+  const deltas = readSessionDeltas(sessionDir);
+  if (deltas.length === 0) return null;
+  const capabilities = deltas.map(({ capability, delta }) => ({ name: capability, ...deltaCounts(delta) }));
+  const sum = (key) => capabilities.reduce((n, c) => n + c[key], 0);
+  return { capabilities, added: sum('added'), modified: sum('modified'), removed: sum('removed'), renamed: sum('renamed') };
+}
 
 // Phase is computed from the session's files; status / phases_completed
 // fields in older configs are ignored.
-function summarizeSession(sessionsDir, sessionId) {
+function summarizeSession(sessionsDir, sessionId, projectRoot) {
   const config = readConfigOrNull(sessionsDir, sessionId);
   const { phase } = computeSessionState(path.join(sessionsDir, sessionId), config);
   return {
@@ -38,6 +51,7 @@ function summarizeSession(sessionsDir, sessionId) {
     prUrl: config && config.git ? config.git.pr_url || null : null,
     issueUrl: config && config.issue ? config.issue.url || null : null,
     configReadable: Boolean(config),
+    spec: summarizeSpec(projectRoot, path.join(sessionsDir, sessionId)),
     ...computeIdleness(sessionsDir, sessionId, config),
   };
 }
@@ -94,7 +108,7 @@ function emptyStatusReport(code) {
 }
 
 function buildStatusReport(sessionsDir, projectRoot) {
-  const sessions = listSessionDirs(sessionsDir).map((sessionId) => summarizeSession(sessionsDir, sessionId));
+  const sessions = listSessionDirs(sessionsDir).map((sessionId) => summarizeSession(sessionsDir, sessionId, projectRoot));
   const { seeds, seedsProblem } = listPendingSeeds(sessionsDir);
   const journalPath = gitPrivatePath(projectRoot, 'gps-finish.json') || path.join(projectRoot, '.scratch', 'gps-finish.json');
   const journal = readJsonOrNull(journalPath);
@@ -169,13 +183,15 @@ function seedsTable(seeds) {
 }
 
 function currentBlock(current, sessions) {
-  const name = (sessions.find((s) => s.sessionId === current.sessionId) || {}).featureName || current.sessionId;
+  const summary = sessions.find((s) => s.sessionId === current.sessionId) || {};
+  const name = summary.featureName || current.sessionId;
   const done = current.tickets.filter((t) => t.state === 'done').length;
   const lines = [`## Current: ${name}`, '', `- **Session:** ${current.sessionId}`, `- **Phase:** ${current.phase}`];
   if (current.tickets.length > 0) {
     const next = current.nextPending ? `; next ${current.nextPending.num} ${current.nextPending.slug}` : '';
     lines.push(`- **Tickets:** ${done}/${current.tickets.length} done${next}`);
   }
+  if (summary.spec) lines.push(`spec: ${summary.spec.capabilities.map((c) => `${c.name} ${describeCounts(c)}`).join(', ')}`);
   for (const t of current.tickets.filter((ticket) => ticket.state === 'blocked')) {
     lines.push(`- ⛔ Blocked: ${t.num} ${t.slug}${t.blocker.reason ? ` — ${t.blocker.reason}` : ''}`);
   }

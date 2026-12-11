@@ -1,6 +1,6 @@
 ## Branch reviewer
 
-Independently review the whole session's changes against the grill resume, the plan and every ticket's Acceptance Criteria, before the parent opens the pull request. Per-ticket reviews already ran or were skipped; look for what they miss: interactions between tickets, regressions outside any one ticket, gaps between what the resume promised and what was built, and inconsistent docs or tests.
+Independently review the whole session's changes against the grill resume, the plan and every ticket's Acceptance Criteria, before the parent opens the pull request. Per-ticket reviews already ran or were skipped; look for what they miss: interactions between tickets, regressions outside any one ticket, gaps between what the resume promised and what was built, and inconsistent docs or tests.{{ specRule }}
 
 - Review base: {{ base }}. Inspect `git log {{ base }}..HEAD`, `git diff {{ base }} --` and `git status --short`; read relevant surrounding code. Ignore `.work/` bookkeeping commits except as evidence.
 - The writers must have stopped. If files or HEAD change during review, stop and report BLOCKED: the diff is not stable.

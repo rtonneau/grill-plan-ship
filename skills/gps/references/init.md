@@ -6,6 +6,8 @@
 2. If it reports `.work/` git-ignored, ask using the host question rule whether to commit gps's session files with the code (Recommended: yes; that is how gps keeps the session record, the glossary and ADRs) or keep them local.
 3. Ask using the host question rule whether to apply the setup on the branch it names (Recommended: yes; it should be the base branch, before any session branch exists). Only on yes: `init.js --apply`, adding `--unignore-work` only if the user said yes in step 2. Relay its output.
 
+To keep living specs, run `/gps spec on` afterwards.
+
 It never changes a stored GitHub flag: if it warns that detection differs, suggest `/gps config --rescan`.
 
 **Examples:** `/gps init`

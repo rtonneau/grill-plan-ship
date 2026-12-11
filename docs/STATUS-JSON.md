@@ -45,6 +45,8 @@ Decision 0018 records why.
 
 `sessionId`, `featureName`, `createdAt`, `finishedAt` (null while open), `phase`, `currentPhase` (the phase gps last recorded), `phaseDrift` (`{ recorded, derived }` when the two differ, else null), `branch`, `prUrl`, `issueUrl`, `configReadable` (false when `.session-config.json` is unreadable), `lastActivityAt`, `idleDays`, `staleness` (null, `stale` after 14 idle days, `very-stale` after 28).
 
+`spec` is null outside spec mode (no `.work/specs/`) and for a session without a spec delta. Otherwise it is `{ capabilities, added, modified, removed, renamed }`: `capabilities` holds one `{ name, added, modified, removed, renamed }` per delta file (requirements counted), and the top-level counts are the totals.
+
 `phase` is derived from the session's files, never from what was recorded. It is one of `grill`, `plan-not-started`, `plan`, `ship`, `finish-pending`, `plan-complete`, `finished`.
 
 ### Seed
@@ -75,7 +77,7 @@ Decision 0018 records why.
 
 `{ at, event, phase, detail }`. `at` is an ISO time. `phase` is the phase after the event. `detail` is an object or null: ticket events carry `detail.ticket` (`"NN-<slug>"`), `ticket_blocked` adds `reason`, and `ticket_done` adds `commit`. Event names:
 
-`session_started`, `grill_written`, `plan_started`, `plan_written`, `branch_created`, `branch_renamed`, `ticket_started`, `ticket_blocked`, `ticket_resumed`, `ticket_done`, `handoff_saved`, `auto_started`, `changelog_written`, `scratch_cleaned`, `pr_opened`, `issue_created`, `issue_commented`, `issue_closed`, `session_finished`.
+`session_started`, `grill_written`, `plan_started`, `plan_written`, `branch_created`, `branch_renamed`, `spec_amended`, `spec_merged`, `ticket_started`, `ticket_blocked`, `ticket_resumed`, `ticket_done`, `handoff_saved`, `auto_started`, `changelog_written`, `scratch_cleaned`, `pr_opened`, `issue_created`, `issue_commented`, `issue_closed`, `session_finished`.
 
 Readers must accept names that aren't on this list.
 
@@ -97,7 +99,7 @@ Readers must accept names that aren't on this list.
 
 `name`, `usage` (as SKILL.md writes it), `summary`, `when`, `examples`, plus the manifest from `skills/gps/scripts/lib/commands.js`:
 
-- `sendable`: true when the command can be queued on an agent thread that lacks the conversation which built the session. The sendable commands are `status`, `help`, `handoff`, `ship`, `auto` and `finish`. The rest need that conversation or the user's decisions: `start`, `plan`, `write`, `scout`, `release`, `clean`, `config` and `init`.
+- `sendable`: true when the command can be queued on an agent thread that lacks the conversation which built the session. The sendable commands are `status`, `help`, `handoff`, `ship`, `auto` and `finish`. The rest need that conversation or the user's decisions: `start`, `plan`, `write`, `scout`, `spec`, `release`, `clean`, `config` and `init`.
 - `args`: the argument grammar. Each argument is `{ name, kind, optional }`, with:
   - `kind` `flag`: `values` lists the switches; at most one is given (`["--inline", "--delegate"]`).
   - `kind` `enum`: `values` lists the words it may be.

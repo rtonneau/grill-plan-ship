@@ -1,0 +1,280 @@
+{
+  "session_id": "2026-12-11__openspec-spec-driven",
+  "feature_name": "openspec-spec-driven",
+  "scratch_dir": ".scratch/tests/2026-12-11__openspec-spec-driven",
+  "created_at": "2026-12-11T10:50:01.014Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2026-12-11T10:50:01.014Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-11T12:46:28.425Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-11T12:46:28.650Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2026-12-11T12:51:47.739Z",
+      "event": "auto_started",
+      "phase": "plan",
+      "detail": {
+        "target": "finish",
+        "steps": "write:plan → ship → finish",
+        "shipMode": "delegate"
+      }
+    },
+    {
+      "at": "2026-12-11T12:51:50.874Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "feat/spec-driven-living-specs",
+        "base": "main"
+      }
+    },
+    {
+      "at": "2026-12-11T12:51:50.914Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-spec-lib.md",
+        "02-plan/tickets/02-spec-command.md",
+        "02-plan/tickets/03-grill-delta.md",
+        "02-plan/tickets/04-plan-ship-briefs.md",
+        "02-plan/tickets/05-finish-merge.md",
+        "02-plan/tickets/06-status-spec.md",
+        "02-plan/tickets/07-docs.md"
+      ],
+      "detail": {
+        "tickets": 7
+      }
+    },
+    {
+      "at": "2026-12-11T12:51:57.118Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/01-spec-lib.md",
+        "03-implement/01-spec-lib/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-spec-lib"
+      }
+    },
+    {
+      "at": "2026-12-11T13:02:55.088Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/01-spec-lib/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-spec-lib",
+        "commit": "cc73297"
+      }
+    },
+    {
+      "at": "2026-12-11T13:03:00.833Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-spec-command.md",
+        "03-implement/02-spec-command/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-spec-command"
+      }
+    },
+    {
+      "at": "2026-12-11T13:21:13.122Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-spec-command/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-spec-command",
+        "commit": "5d3a922"
+      }
+    },
+    {
+      "at": "2026-12-11T13:21:17.832Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-grill-delta.md",
+        "03-implement/03-grill-delta/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-grill-delta"
+      }
+    },
+    {
+      "at": "2026-12-11T13:34:40.841Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/03-grill-delta/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-grill-delta",
+        "commit": "b868f8d"
+      }
+    },
+    {
+      "at": "2026-12-11T13:34:46.045Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/04-plan-ship-briefs.md",
+        "03-implement/04-plan-ship-briefs/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-plan-ship-briefs"
+      }
+    },
+    {
+      "at": "2026-12-11T13:53:21.306Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/04-plan-ship-briefs/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-plan-ship-briefs",
+        "commit": "b39a552"
+      }
+    },
+    {
+      "at": "2026-12-11T13:53:26.519Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/05-finish-merge.md",
+        "03-implement/05-finish-merge/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "05-finish-merge"
+      }
+    },
+    {
+      "at": "2026-12-11T14:41:06.730Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/05-finish-merge/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "05-finish-merge",
+        "commit": "b4767ee"
+      }
+    },
+    {
+      "at": "2026-12-11T14:41:12.228Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/06-status-spec.md",
+        "03-implement/06-status-spec/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "06-status-spec"
+      }
+    },
+    {
+      "at": "2026-12-11T14:49:46.147Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/06-status-spec/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "06-status-spec",
+        "commit": "9d14e2a"
+      }
+    },
+    {
+      "at": "2026-12-11T14:49:52.230Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/07-docs.md",
+        "03-implement/07-docs/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "07-docs"
+      }
+    },
+    {
+      "at": "2026-12-11T14:56:08.518Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/07-docs/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "07-docs",
+        "commit": "9a0fa0c"
+      }
+    },
+    {
+      "at": "2026-12-11T14:56:18.310Z",
+      "event": "changelog_written",
+      "phase": "finish-pending",
+      "detail": {
+        "bump": "minor"
+      }
+    },
+    {
+      "at": "2026-12-11T14:56:27.732Z",
+      "event": "pr_opened",
+      "phase": "finish-pending",
+      "detail": {
+        "url": "https://github.com/rtonneau/grill-plan-ship/pull/68"
+      }
+    },
+    {
+      "at": "2026-12-11T14:56:21.815Z",
+      "event": "session_finished",
+      "phase": "finished",
+      "files": [
+        "INDEX.md"
+      ]
+    }
+  ],
+  "start_commit": "e5c39c096c523d15ec9412d1e9d95580f0d31e73",
+  "current_phase": "finished",
+  "git": {
+    "branch": "feat/spec-driven-living-specs",
+    "base_branch": "main",
+    "branch_created_at": "2026-12-11T12:51:50.874Z",
+    "pr_url": "https://github.com/rtonneau/grill-plan-ship/pull/68"
+  },
+  "ship_mode": "delegate",
+  "changelog": {
+    "bump": "minor",
+    "floor": "minor",
+    "reason": null,
+    "bullets": 6,
+    "path": ".work/changelog/2026-12-11__openspec-spec-driven.md",
+    "written_at": "2026-12-11T14:56:18.299Z"
+  },
+  "finished_at": "2026-12-11T14:56:21.815Z"
+}

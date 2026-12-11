@@ -24,6 +24,19 @@ for (const mode of ['inline', 'delegate']) {
     assert.strictEqual(fs.readFileSync(h.configPath(root), 'utf-8'), state);
     assert.strictEqual(h.git(root, 'rev-parse', 'HEAD'), base);
   }
+  // A spec delta adds file lines to the briefs and still changes nothing.
+  const deltaDir = path.join(h.sessionDir(root), '01-grill', 'spec');
+  fs.mkdirSync(deltaDir, { recursive: true });
+  fs.mkdirSync(path.join(root, '.work', 'specs'), { recursive: true });
+  fs.writeFileSync(path.join(deltaDir, 'auth.md'), '## ADDED Requirements\n');
+  const specState = fs.readFileSync(h.configPath(root), 'utf-8');
+  for (const args of [['1', '--role', 'reviewer', '--base', base], ['1']]) {
+    assert.ok(h.json(root, 'dispatch-prompt.js', args).call.prompt.includes(`- Spec delta: ${path.join(deltaDir, 'auth.md')}`));
+  }
+  assert.strictEqual(fs.readFileSync(log, 'utf-8'), before);
+  assert.strictEqual(fs.readFileSync(h.configPath(root), 'utf-8'), specState);
+  fs.rmSync(path.join(root, '.work', 'specs'), { recursive: true });
+  fs.rmSync(deltaDir, { recursive: true });
   h.ok(root, 'ticket-block.js', ['1', '--reason', 'P1 change.js:1 unresolved after correction; missing regression check']);
   const blocked = fs.readFileSync(log, 'utf-8');
   assert.match(blocked, /\*\*Blocked \(/);

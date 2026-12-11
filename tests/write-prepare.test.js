@@ -87,4 +87,23 @@ const GRILL_SECTIONS = [
   assert.doesNotMatch(finished.out, /\/gps status/);
 }
 
+{
+  // Spec mode adds the delta block and its instructions to the grill skeleton only; the plan phase is unchanged.
+  const root = h.gitProject('gps-prep-spec-');
+  fs.mkdirSync(path.join(root, '.work', 'specs', 'auth'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.work', 'specs', 'auth', 'spec.md'), '# Auth\n');
+  h.ok(root, 'start.js', ['specced']);
+  const prep = h.json(root, 'write-prepare.js');
+  assert.strictEqual(prep.specSeparator, '--- spec: <capability> ---');
+  assert.match(prep.skeleton, /\n--- spec: <capability> ---\n\n<!-- gps:fill the delta/);
+  const text = h.ok(root, 'write-prepare.js').out;
+  assert.match(text, /Spec mode: after the sections, one `--- spec: <capability> ---` block[\s\S]*living specs: auth\)[\s\S]*\*\*Spec:\*\* No spec change: <reason>[\s\S]*Small work may omit both/);
+  const plain = h.gitProject('gps-prep-nospec-');
+  h.ok(plain, 'start.js', ['plain']);
+  const plainPrep = h.json(plain, 'write-prepare.js');
+  assert.doesNotMatch(plainPrep.skeleton, /spec:/);
+  assert.strictEqual(plainPrep.specSeparator, undefined);
+  assert.doesNotMatch(h.ok(plain, 'write-prepare.js').out, /Spec mode/);
+}
+
 h.done('write-prepare.test.js');

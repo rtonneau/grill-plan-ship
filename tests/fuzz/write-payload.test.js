@@ -2,7 +2,7 @@
 const assert = require('assert');
 const { loadTemplate, renderTemplate } = require('../../skills/gps/scripts/lib/templates');
 const {
-  splitSections, parsePayload, expectedHeadings, expectedFields, validatePayload, renderPhaseFile, buildSkeleton, renderTicket,
+  splitSections, parsePayload, expectedHeadings, expectedFields, validatePayload, validateSpecPayload, renderPhaseFile, buildSkeleton, renderTicket,
 } = require('../../skills/gps/scripts/lib/write-payload');
 const {
   fuzzTest, randomString, randomLine, corrupt, gpsOutcome,
@@ -54,6 +54,13 @@ fuzzTest('write-payload: parsing', ({ forAll }) => {
     assert.ok(Array.isArray(parsed.sections) && Array.isArray(parsed.tickets) && Array.isArray(parsed.errors));
     assert.ok(parsed.errors.every((e) => typeof e === 'string'));
     for (const t of parsed.tickets) assert.strictEqual(t.fileName, `${t.name}.md`);
+  });
+
+  forAll('spec blocks parse and validate without throwing', (rng) => `${payloadText(rng)}\n--- spec: ${rng.pick(['auth', 'Bad Name', ''])} ---\n${randomString(rng, { maxTokens: 30 })}`, (text) => {
+    const parsed = parsePayload(text, { specs: true });
+    assert.strictEqual(parsePayload(text).specs.length, 0); // blocks only count in spec mode
+    const errors = validateSpecPayload(parsed, { living: [], isUnfilled });
+    assert.ok(errors.every((e) => typeof e === 'string' && e.length > 0));
   });
 
   forAll('parsePayload reads back what a payload is built from', (rng) => ({

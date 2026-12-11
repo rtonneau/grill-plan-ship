@@ -123,6 +123,16 @@ The agent states the size it chose: say so if you disagree. Once the direction i
 /gps help what does auto skip?             # explains from the references, names the command to run
 ```
 
+## Spec-driven development
+
+Opt-in. `/gps spec on` creates `.work/specs/`; `/gps spec baseline [area]` describes existing code as capabilities (requirements with WHEN/THEN scenarios, OpenSpec syntax, no code change).
+
+- **Grill:** drafts the session's spec delta with the design (Standard and High-risk; Small only when a requirement changes).
+- **Plan and ship:** ticket criteria name each delta scenario they cover in backticks, exactly: `<capability>/<scenario>`; tests may carry `scenario: <capability>/<scenario>`.
+- **Finish:** refuses while a delta scenario is named by no ticket, then merges the delta into the living specs. `/gps status` shows the delta.
+
+OpenSpec mapping: resume = proposal, Architecture = design, tickets = tasks, finish + INDEX = archive. No OpenSpec CLI is needed; copying `.work/specs/` to `openspec/specs/` works. See [decision 0023](docs/decisions/0023-living-specs-in-work-dir.md).
+
 ## Idea backlog
 
 The `idea` skill keeps a backlog of future work apart from gps sessions. An Idea is one file in a Backlog: Project scope (`.work/idea/` in this repo) or Global scope (`.work/idea/global/` in a personal repo you name once with `/idea config --set-global-root <path>`). An Idea moves `captured` → `grilled` → `planned` → `promoted` or `dropped`.

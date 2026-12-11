@@ -27,6 +27,8 @@ const h = require('./helpers');
   let res = h.ok(root, 'ticket-start.js');
   assert.match(res.out, /TICKET 01: a \(hints: model medium, effort inherit\)/);
   assert.match(res.out, /Do a\./);
+  assert.match(res.out, new RegExp(`^Ticket: .*01-a\\.md$`, 'm'));
+  assert.doesNotMatch(res.out, /^Spec: /m);
   assert.match(res.out, /Next: implement it[\s\S]*ticket-complete\.js 1 --message/);
   const log = path.join(h.sessionDir(root), '03-implement', '01-a', 'commit-log.md');
   assert.match(fs.readFileSync(log, 'utf-8'), /^# Ticket 01: a\n\n\*\*Status:\*\* In Progress/);
