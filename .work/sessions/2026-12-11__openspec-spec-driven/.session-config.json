@@ -161,6 +161,30 @@
         "ticket": "04-plan-ship-briefs",
         "commit": "b39a552"
       }
+    },
+    {
+      "at": "2026-12-11T13:53:26.519Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/05-finish-merge.md",
+        "03-implement/05-finish-merge/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "05-finish-merge"
+      }
+    },
+    {
+      "at": "2026-12-11T14:41:06.730Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/05-finish-merge/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "05-finish-merge",
+        "commit": "b4767ee"
+      }
     }
   ],
   "start_commit": "e5c39c096c523d15ec9412d1e9d95580f0d31e73",
