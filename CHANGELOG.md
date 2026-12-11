@@ -2,6 +2,11 @@
 
 All notable changes to grill-plan-ship. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+- The plan template no longer has an "Estimated effort" field.
+- The repository now ships the MIT license text.
+
 ## 4.2.2 (2026-12-10)
 
 - The implementer brief now asks for the smallest complete change: reuse existing code, standard library, then installed dependencies before writing new code; no unrequested abstractions, options or dependencies; Acceptance Criteria win over fixing everything nearby (adapted from ponytail, MIT).
