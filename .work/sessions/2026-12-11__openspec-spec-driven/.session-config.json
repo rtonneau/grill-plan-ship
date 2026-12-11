@@ -113,6 +113,30 @@
         "ticket": "02-spec-command",
         "commit": "5d3a922"
       }
+    },
+    {
+      "at": "2026-12-11T13:21:17.832Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-grill-delta.md",
+        "03-implement/03-grill-delta/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-grill-delta"
+      }
+    },
+    {
+      "at": "2026-12-11T13:34:40.841Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/03-grill-delta/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-grill-delta",
+        "commit": "b868f8d"
+      }
     }
   ],
   "start_commit": "e5c39c096c523d15ec9412d1e9d95580f0d31e73",
