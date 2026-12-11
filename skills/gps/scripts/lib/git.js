@@ -336,6 +336,11 @@ function isTracked(projectRoot, relPath) {
   return tryGit(projectRoot, ['ls-files', '--error-unmatch', '--', relPath]) !== null;
 }
 
+// Every tracked file, relative to projectRoot (empty outside a repository).
+function trackedFiles(projectRoot) {
+  return nulList(tryGit(projectRoot, ['ls-files', '-z']));
+}
+
 // True when `relPath` has changes git would commit: modified, staged or
 // untracked (ignored files never count).
 function pathHasChanges(projectRoot, relPath) {
@@ -440,7 +445,7 @@ function publicationBlock(projectRoot, marker = gitPrivatePath(projectRoot, UNRE
 
 // The paths in .work/ that gps owns; other skills keep out of them and gps
 // keeps out of the rest (docs/WORK-DIR.md).
-const GPS_WORK_PATHS = ['.work/gps-config.json', '.work/GLOSSARY.md', '.work/adr', '.work/sessions', '.work/changelog'];
+const GPS_WORK_PATHS = ['.work/gps-config.json', '.work/GLOSSARY.md', '.work/adr', '.work/specs', '.work/sessions', '.work/changelog'];
 
 // Commits gps's record (GPS_WORK_PATHS: sessions, glossary, ADRs, project
 // config, changelog fragments) as its own commit; anything else that is staged stays staged, and
@@ -756,6 +761,7 @@ module.exports = {
   createSessionBranch,
   switchBranch,
   isTracked,
+  trackedFiles,
   pathHasChanges,
   isIgnored,
   commitRemainingChanges,

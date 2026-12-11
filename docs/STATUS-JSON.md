@@ -97,7 +97,7 @@ Readers must accept names that aren't on this list.
 
 `name`, `usage` (as SKILL.md writes it), `summary`, `when`, `examples`, plus the manifest from `skills/gps/scripts/lib/commands.js`:
 
-- `sendable`: true when the command can be queued on an agent thread that lacks the conversation which built the session. The sendable commands are `status`, `help`, `handoff`, `ship`, `auto` and `finish`. The rest need that conversation or the user's decisions: `start`, `plan`, `write`, `scout`, `release`, `clean`, `config` and `init`.
+- `sendable`: true when the command can be queued on an agent thread that lacks the conversation which built the session. The sendable commands are `status`, `help`, `handoff`, `ship`, `auto` and `finish`. The rest need that conversation or the user's decisions: `start`, `plan`, `write`, `scout`, `spec`, `release`, `clean`, `config` and `init`.
 - `args`: the argument grammar. Each argument is `{ name, kind, optional }`, with:
   - `kind` `flag`: `values` lists the switches; at most one is given (`["--inline", "--delegate"]`).
   - `kind` `enum`: `values` lists the words it may be.

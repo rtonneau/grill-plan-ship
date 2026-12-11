@@ -31,6 +31,12 @@ const COMMANDS = Object.freeze({
     sendable: false,
     args: [flag('issue', ['--issue']), flag('worktree', ['--worktree']), { name: 'name', kind: 'text', optional: false }],
   },
+  spec: {
+    sendable: false,
+    args: [
+      { name: 'subcommand', kind: 'enum', optional: true, values: ['on', 'baseline'] },
+    ],
+  },
   status: { sendable: true, args: [] },
   clean: { sendable: false, args: [{ name: 'id', kind: 'text', optional: true, repeat: true }] },
   config: { sendable: false, args: [flag('rescan', ['--rescan'])] },

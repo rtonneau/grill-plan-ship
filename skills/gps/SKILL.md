@@ -1,7 +1,7 @@
 ---
 name: gps
-description: "grill-plan-ship: run a change through a resumable design, plan, implement, deliver workflow with session state on disk. Use when the user names gps or $gps, or asks to start or resume this workflow (init, scout, start, status, clean, config, write, plan, ship, finish, auto, handoff, release, help). Leave ordinary coding requests that don't ask for it to the host."
-argument-hint: "<init|scout|start|status|clean|config|write|plan|ship|finish|auto|handoff|release|help> [args]"
+description: "grill-plan-ship: run a change through a resumable design, plan, implement, deliver workflow with session state on disk. Use when the user names gps or $gps, or asks to start or resume this workflow (init, scout, start, spec, status, clean, config, write, plan, ship, finish, auto, handoff, release, help). Leave ordinary coding requests that don't ask for it to the host."
+argument-hint: "<init|scout|start|spec|status|clean|config|write|plan|ship|finish|auto|handoff|release|help> [args]"
 allowed-tools:
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/auto-route.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/changelog-apply.js *)
@@ -20,6 +20,7 @@ allowed-tools:
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/release.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/scout-merge.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/set-current.js *)
+  - Bash(node ${CLAUDE_SKILL_DIR}/scripts/spec.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/start.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/status.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/ticket-block.js *)
@@ -41,6 +42,7 @@ Turn a request into verified, delivered code, with as much process as the work d
 | `/gps init` | Check the project and commit gps's setup once (optional) | `references/init.md` |
 | `/gps scout [--from <review-file>] [direction]` | Review the codebase's architecture (or read a review file with `--from`) and turn the findings into seeds for `/gps start` | `references/scout.md` |
 | `/gps start [--issue] [--worktree [--base <branch>]] <name>` | New session sized to the work: small changes go straight to implementation, others to the grill (`--issue`: a report, filed as a GitHub issue; `--worktree`: its own git worktree, to run sessions in parallel) | `references/start.md` |
+| `/gps spec [on\|baseline]` | Living specs: list capabilities and their scenarios, turn spec mode on, or baseline an existing area | `references/spec.md` |
 | `/gps status` | Sessions, seeds, current phase and handoff, next command | `references/status.md` |
 | `/gps clean [id...]` | Delete sessions or drop seeds, after confirmation | `references/clean.md` |
 | `/gps config [--rescan]` | Show or re-detect the project's GitHub flag | `references/config.md` |
