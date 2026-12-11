@@ -89,6 +89,30 @@
         "ticket": "01-spec-lib",
         "commit": "cc73297"
       }
+    },
+    {
+      "at": "2026-12-11T13:03:00.833Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-spec-command.md",
+        "03-implement/02-spec-command/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-spec-command"
+      }
+    },
+    {
+      "at": "2026-12-11T13:21:13.122Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-spec-command/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-spec-command",
+        "commit": "5d3a922"
+      }
     }
   ],
   "start_commit": "e5c39c096c523d15ec9412d1e9d95580f0d31e73",
