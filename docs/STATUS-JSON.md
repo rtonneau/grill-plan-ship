@@ -45,6 +45,8 @@ Decision 0018 records why.
 
 `sessionId`, `featureName`, `createdAt`, `finishedAt` (null while open), `phase`, `currentPhase` (the phase gps last recorded), `phaseDrift` (`{ recorded, derived }` when the two differ, else null), `branch`, `prUrl`, `issueUrl`, `configReadable` (false when `.session-config.json` is unreadable), `lastActivityAt`, `idleDays`, `staleness` (null, `stale` after 14 idle days, `very-stale` after 28).
 
+`spec` is null outside spec mode (no `.work/specs/`) and for a session without a spec delta. Otherwise it is `{ capabilities, added, modified, removed, renamed }`: `capabilities` holds one `{ name, added, modified, removed, renamed }` per delta file (requirements counted), and the top-level counts are the totals.
+
 `phase` is derived from the session's files, never from what was recorded. It is one of `grill`, `plan-not-started`, `plan`, `ship`, `finish-pending`, `plan-complete`, `finished`.
 
 ### Seed

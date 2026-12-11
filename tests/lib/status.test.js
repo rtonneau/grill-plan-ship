@@ -166,6 +166,22 @@ assert.match(text, /Drift since the handoff/);
 assert.match(text, /\*\*Next Step:\*\* Write the plan\./);
 assert.match(text, /\nNext: \/gps /);
 
+// Spec mode: no spec line without a delta; counts per capability once there is one.
+assert.strictEqual(report.sessions.find((s) => s.sessionId === newSessionId).spec, null);
+fs.mkdirSync(path.join(projectRoot, '.work', 'specs'), { recursive: true });
+assert.strictEqual(buildStatusReport(sessionsDir, projectRoot).sessions.find((s) => s.sessionId === newSessionId).spec, null);
+assert.doesNotMatch(renderStatus(buildStatusReport(sessionsDir, projectRoot)), /^spec: /m);
+fs.mkdirSync(path.join(newSessionDir, '01-grill', 'spec'), { recursive: true });
+fs.writeFileSync(path.join(newSessionDir, '01-grill', 'spec', 'auth.md'),
+  '## ADDED Requirements\n\n### Requirement: Audit\nThe system SHALL log.\n\n#### Scenario: Logged\n- WHEN a\n- THEN b\n');
+report = buildStatusReport(sessionsDir, projectRoot);
+assert.deepStrictEqual(report.sessions.find((s) => s.sessionId === newSessionId).spec, {
+  capabilities: [{ name: 'auth', added: 1, modified: 0, removed: 0, renamed: 0 }], added: 1, modified: 0, removed: 0, renamed: 0,
+});
+assert.match(renderStatus(report), /^spec: auth \+1 ~0 -0 →0$/m);
+fs.rmSync(path.join(newSessionDir, '01-grill', 'spec'), { recursive: true });
+fs.rmSync(path.join(projectRoot, '.work', 'specs'), { recursive: true });
+
 // Recorded phase vs derived phase: drift is reported, never fixed silently.
 {
   const driftId = '2026-09-01__drift';

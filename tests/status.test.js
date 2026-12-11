@@ -173,4 +173,22 @@ function hashWork(root) {
   fs.rmSync(path.dirname(wt.path), { recursive: true, force: true });
 }
 
+{
+  // A session delta shows as a spec field and a spec line; schemaVersion stays 2.
+  const root = h.gitProject('gps-status-spec-');
+  h.ok(root, 'init.js', ['--apply']);
+  h.shipReady(root, 'spec', ['a']);
+  assert.strictEqual(h.json(root, 'status.js').sessions[0].spec, null);
+  fs.mkdirSync(path.join(root, '.work', 'specs'), { recursive: true });
+  const deltaDir = path.join(h.sessionDir(root), '01-grill', 'spec');
+  fs.mkdirSync(deltaDir, { recursive: true });
+  fs.writeFileSync(path.join(deltaDir, 'auth.md'), '## REMOVED Requirements\n\n### Requirement: Old\nGone.\n');
+  const report = h.json(root, 'status.js');
+  assert.strictEqual(report.schemaVersion, 2);
+  assert.deepStrictEqual(report.sessions[0].spec, {
+    capabilities: [{ name: 'auth', added: 0, modified: 0, removed: 1, renamed: 0 }], added: 0, modified: 0, removed: 1, renamed: 0,
+  });
+  assert.match(h.ok(root, 'status.js').out, /^spec: auth \+0 ~0 -1 →0$/m);
+}
+
 h.done('status.test.js');
