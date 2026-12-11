@@ -142,7 +142,7 @@ mainAsync({
     const key = keyToRedact(auth, process.env);
     const maxBudgetUsd = budget || shipSettings(projectRoot).maxBudgetUsd || null;
     const { sessionId, sessionDir, config } = resolveSession(projectRoot);
-    const about = subject(role, ROLES[role], arg, sessionId, sessionDir);
+    const about = subject(role, ROLES[role], arg, sessionId, sessionDir, projectRoot);
     if (ROLES[role].base) assertReviewBase(projectRoot, options.base);
     const claude = resolveClaude();
 

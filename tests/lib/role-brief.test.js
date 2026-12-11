@@ -8,12 +8,16 @@ h.shipReady(root, 'brief', [{ slug: 'toggle', model: 'fast', effort: 'low' }]);
 const id = h.currentSession(root);
 const dir = h.sessionDir(root);
 
-assert.throws(() => subject('implementer', ROLES.implementer, '1', id, dir), /no workspace yet/);
+assert.throws(() => subject('implementer', ROLES.implementer, '1', id, dir, root), /no workspace yet/);
 h.ok(root, 'ticket-start.js', ['1']);
-const about = subject('implementer', ROLES.implementer, '1', id, dir);
+const about = subject('implementer', ROLES.implementer, '1', id, dir, root);
 assert.deepStrictEqual([about.id, about.model, about.effort], ['01-toggle', 'fast', 'low']);
 const prompt = buildPrompt('implementer', { ...about.vars, projectRoot: root, scratchDir: 'scratch', base: undefined });
 assert.match(prompt, /# GPS implementer: ticket 01 \(toggle\)/);
+assert.ok(prompt.includes(`- Ticket: ${about.vars.ticketPath}`));
+assert.doesNotMatch(prompt, /- Spec:/);
+assert.strictEqual(about.vars.specFiles, '');
+assert.strictEqual(about.vars.specRule, '');
 assert.ok(prompt.includes(about.vars.commitLogPath));
 assert.doesNotMatch(prompt, /\{\{/);
 
@@ -29,6 +33,21 @@ for (const role of ['reviewer', 'branch-reviewer']) {
   assert.match(brief, /This is a scope finding, not a style finding\./);
   assert.match(brief, /Avoid speculative or style-only findings/);
 }
+
+// Spec mode with a delta: the delta and the touched living specs become file lines, and the role gets its rule.
+fs.mkdirSync(path.join(root, '.work', 'specs', 'auth'), { recursive: true });
+fs.writeFileSync(path.join(root, '.work', 'specs', 'auth', 'spec.md'), '# auth\n');
+assert.strictEqual(subject('implementer', ROLES.implementer, '1', id, dir, root).vars.specFiles, '', 'no delta, no lines');
+fs.mkdirSync(path.join(dir, '01-grill', 'spec'), { recursive: true });
+const delta = path.join(dir, '01-grill', 'spec', 'auth.md');
+fs.writeFileSync(delta, '## ADDED Requirements\n');
+const specced = subject('implementer', ROLES.implementer, '1', id, dir, root).vars;
+assert.strictEqual(specced.specFiles, `\n- Spec delta: ${delta}\n- Living spec: ${path.join(root, '.work', 'specs', 'auth', 'spec.md')}`);
+assert.match(specced.specRule, /report a spec mismatch/);
+const sessionSpecced = subject('branch-reviewer', ROLES['branch-reviewer'], undefined, id, dir, root).vars;
+assert.match(sessionSpecced.sessionFiles, new RegExp('- Tickets: [^\\n]*\\n- Spec delta: '));
+assert.match(sessionSpecced.specRule, /unmet scenario is a P1 finding/);
+assert.match(buildPrompt('implementer', { ...specced, ...about.vars, projectRoot: root, scratchDir: 'scratch', base: undefined, specFiles: specced.specFiles }), /- Commit log: .*\n- Spec delta: /);
 
 assert.strictEqual(scratchDirOf('s', {}), '.scratch/tests/s');
 assert.strictEqual(scratchDirOf('s', { scratch_dir: 'x' }), 'x');

@@ -96,7 +96,7 @@ const h = require('./helpers');
   assert.strictEqual(h.git(root, 'log', '-2', '--format=%s'), `chore(gps): finish ${id}\nchore: reviewed hook output`);
   assert.strictEqual(h.git(root, 'status', '--porcelain', '--', '.work'), '', 'INDEX.md and the finished state are committed');
   const index = fs.readFileSync(indexPath, 'utf-8');
-  assert.match(index, /✅ 01 a — \[spec\]\(02-plan\/tickets\/01-a\.md\) · \[log\]\(03-implement\/01-a\/commit-log\.md\)/);
+  assert.match(index, /✅ 01 a — \[ticket\]\(02-plan\/tickets\/01-a\.md\) · \[log\]\(03-implement\/01-a\/commit-log\.md\)/);
   assert.match(index, /✅ 02 b/);
   assert.doesNotMatch(index, /## Remaining changes/);
   assert.match(index, /## Timeline[\s\S]*\| session_finished \|/);

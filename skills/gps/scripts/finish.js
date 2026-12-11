@@ -110,7 +110,7 @@ function buildIndex(config, finishedAt, tickets, bounded, pr, events, issueResul
       '## Tickets',
       '',
       ...tickets.map((t) =>
-        `- ✅ ${t.num} ${t.slug} — [spec](02-plan/tickets/${path.basename(t.ticketPath)}) · ` +
+        `- ✅ ${t.num} ${t.slug} — [ticket](02-plan/tickets/${path.basename(t.ticketPath)}) · ` +
         `[log](03-implement/${t.num}-${t.slug}/commit-log.md)`),
       ''
     );

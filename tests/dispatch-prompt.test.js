@@ -175,6 +175,58 @@ h.assertFails(h.run(root, 'dispatch-prompt.js', ['1']), 1, /already Done/);
   assert.strictEqual(h.json(r, 'write-prepare.js').target, 'plan', 'the plan is still pending');
 }
 
+// Spec mode with a session delta: every role names the delta and the touched living specs; without one the briefs are unchanged.
+{
+  const r = h.gitProject();
+  h.shipReady(r, 'specced', ['toggle']);
+  h.ok(r, 'ticket-start.js', ['1']);
+  const sessionBase = h.git(r, 'rev-parse', 'HEAD');
+  const briefs = () => ({
+    implementer: h.json(r, 'dispatch-prompt.js', ['1']).call.prompt,
+    reviewer: h.json(r, 'dispatch-prompt.js', ['1', '--role', 'reviewer', '--base', sessionBase]).call.prompt,
+    'branch-reviewer': h.json(r, 'dispatch-prompt.js', ['--role', 'branch-reviewer', '--base', sessionBase]).call.prompt,
+  });
+  const plain = briefs();
+  for (const brief of Object.values(plain)) assert.doesNotMatch(brief, /Spec delta|Living spec|spec delta|scenario/);
+
+  const spec = path.join(r, '.work', 'specs');
+  fs.mkdirSync(path.join(spec, 'auth'), { recursive: true });
+  fs.writeFileSync(path.join(spec, 'auth', 'spec.md'), '# auth\n');
+  const deltaDir = path.join(h.sessionDir(r), '01-grill', 'spec');
+  fs.mkdirSync(deltaDir, { recursive: true });
+  // spec mode without a delta: unchanged
+  assert.deepStrictEqual(briefs(), plain);
+  fs.writeFileSync(path.join(deltaDir, 'auth.md'), '## ADDED Requirements\n');
+  fs.writeFileSync(path.join(deltaDir, 'cart.md'), '## ADDED Requirements\n');
+  const specced = briefs();
+  for (const [role, brief] of Object.entries(specced)) {
+    assert.ok(brief.includes(`- Spec delta: ${path.join(deltaDir, 'auth.md')}`), `${role} lists the delta`);
+    assert.ok(brief.includes(`- Spec delta: ${path.join(deltaDir, 'cart.md')}`));
+    assert.ok(brief.includes(`- Living spec: ${path.join(spec, 'auth', 'spec.md')}`), `${role} lists the living spec`);
+    assert.ok(!brief.includes(path.join(spec, 'cart')), 'a new capability has no living spec yet');
+    assert.doesNotMatch(brief, /\{\{/);
+  }
+  assert.match(specced.implementer, /scenarios the criteria name hold[\s\S]*`scenario: <capability>\/<name>`[\s\S]*report a spec mismatch/);
+  for (const role of ['reviewer', 'branch-reviewer']) assert.match(specced[role], /violated requirement or unmet scenario is a P1 finding/);
+  // the codex message is the same brief
+  assert.strictEqual(h.json(r, 'dispatch-prompt.js', ['1', '--host', 'codex']).call.message, specced.implementer);
+
+  const c = h.gitProject();
+  h.ok(c, 'start.js', ['checked']);
+  h.writeGrill(c);
+  h.ok(c, 'plan.js');
+  const prep = h.json(c, 'write-prepare.js');
+  fs.writeFileSync(prep.payloadPath, h.planPayload(prep, [{ slug: 'one' }]));
+  const checkArgs = ['--role', 'plan-checker'];
+  assert.doesNotMatch(h.json(c, 'dispatch-prompt.js', checkArgs).call.prompt, /Spec delta|delta scenario/);
+  fs.mkdirSync(path.join(c, '.work', 'specs'), { recursive: true });
+  fs.mkdirSync(path.join(h.sessionDir(c), '01-grill', 'spec'), { recursive: true });
+  fs.writeFileSync(path.join(h.sessionDir(c), '01-grill', 'spec', 'auth.md'), '## ADDED Requirements\n');
+  const check = h.json(c, 'dispatch-prompt.js', checkArgs).call.prompt;
+  assert.ok(check.includes(`- Spec delta: ${path.join(h.sessionDir(c), '01-grill', 'spec', 'auth.md')}`));
+  assert.match(check, /report any delta scenario that no ticket's Acceptance Criteria name as `<capability>\/<scenario>`/);
+}
+
 // Scout explorer (/gps scout): one area, no session needed.
 {
   const r = h.tempProject();
