@@ -1,7 +1,7 @@
 // tests/lib/spec.test.js
 const assert = require('assert');
 const {
-  parseSpec, parseDelta, validateSpec, validateDelta, mergeDelta, renderSpec,
+  parseSpec, parseDelta, validateSpec, validateDelta, mergeDelta, renderSpec, deltaCounts, describeCounts, planMerge,
 } = require('../../skills/gps/scripts/lib/spec');
 
 const SPEC = [
@@ -204,5 +204,52 @@ assert.strictEqual(renderSpec(parseSpec(SPEC)), SPEC);
 assert.strictEqual(renderSpec(parseSpec(SPEC.replace(/\n/g, '\r\n'))), SPEC);
 assert.deepStrictEqual(parseSpec(renderSpec(mkSpec('A', 'B'))), mkSpec('A', 'B'));
 assert.strictEqual(renderSpec({ title: 'T', purpose: null, requirements: [], problems: [] }), '# T\n');
+
+// deltaCounts, describeCounts
+assert.deepStrictEqual(deltaCounts(mkDelta({ added: [req('A'), req('B')], removed: [{ name: 'C', reason: 'r' }] })), { added: 2, modified: 0, removed: 1, renamed: 0 });
+assert.strictEqual(describeCounts({ added: 2, modified: 0, removed: 1, renamed: 3 }), '+2 ~0 -1 →3');
+
+// planMerge: what a finish would write, and the recognition of a merge that already happened
+{
+  const living = (capability, spec) => ({ capability, text: renderSpec(spec), spec });
+  const merged = (livings, ...deltas) => planMerge(livings, deltas.map((delta, i) => ({ capability: livings[i].capability, delta })));
+  const auth = living('auth', mkSpec('A', 'B'));
+  const edit = req('A', 'It MUST differ.');
+  const delta = mkDelta({ modified: [edit], added: [req('C')], removed: [{ name: 'B', reason: 'r' }] });
+
+  // a delta that applies writes the merged spec; one whose result is the spec writes nothing
+  assert.deepStrictEqual(merged([auth], delta), { errors: [], writes: [{ capability: 'auth', text: renderSpec(mergeDelta(auth.spec, delta)) }] });
+  assert.deepStrictEqual(merged([auth], mkDelta({ modified: [req('A')] })), { errors: [], writes: [] });
+
+  // the spec after the merge is recognized: added, modified, removed, renamed requirements and a new capability
+  assert.deepStrictEqual(merged([living('auth', mergeDelta(auth.spec, delta))], delta), { errors: [], writes: [] });
+  const rename = mkDelta({ renamed: [{ from: 'A', to: 'Z' }], purpose: 'New purpose' });
+  assert.deepStrictEqual(merged([living('auth', mergeDelta(auth.spec, rename))], rename), { errors: [], writes: [] });
+  // a rename whose old name is added again is recognized once merged, and applies once on the base
+  const reuse = mkDelta({ renamed: [{ from: 'A', to: 'Z' }], added: [req('A', 'It MUST be new.')] });
+  assert.deepStrictEqual(merged([auth], reuse).errors, []);
+  assert.deepStrictEqual(merged([living('auth', mergeDelta(auth.spec, reuse))], reuse), { errors: [], writes: [] });
+  const fresh = mkDelta({ purpose: 'Why', added: [req('X')] });
+  const created = planMerge([], [{ capability: 'user-auth', delta: fresh }]);
+  assert.match(created.writes[0].text, /^# User Auth\n\n## Purpose\n\nWhy\n/);
+  assert.deepStrictEqual(merged([living('user-auth', parseSpec(created.writes[0].text))], fresh), { errors: [], writes: [] });
+
+  // no requirement left: the file is deleted, and a missing file counts as that merge done
+  const gone = mkDelta({ removed: [{ name: 'A', reason: 'r' }] });
+  assert.deepStrictEqual(merged([living('one', mkSpec('A'))], gone).writes, [{ capability: 'one', text: null }]);
+  assert.deepStrictEqual(planMerge([], [{ capability: 'one', delta: gone }]), { errors: [], writes: [] });
+
+  // half merged: only the capability still to write
+  const both = [{ capability: 'a', delta: mkDelta({ added: [req('N')] }) }, { capability: 'b', delta: mkDelta({ added: [req('M')] }) }];
+  const half = planMerge([living('a', mkSpec('N')), living('b', mkSpec('K'))], both);
+  assert.deepStrictEqual(half.errors, []);
+  assert.deepStrictEqual(half.writes.map((w) => w.capability), ['b']);
+
+  // a spec that moved on is an error, named by capability: a gone target, or another requirement under the same name
+  assert.deepStrictEqual(merged([living('auth', mkSpec('B'))], mkDelta({ modified: [edit] })), { errors: ['auth: MODIFIED "A": no such requirement'], writes: [] });
+  assert.deepStrictEqual(merged([living('auth', mkSpec('C'))], mkDelta({ added: [req('C', 'It MUST differ.')] })).errors,
+    ['auth: ADDED "C": a requirement with that name already exists']);
+  assert.deepStrictEqual(planMerge([], [{ capability: 'auth', delta: mkDelta({ modified: [edit] }) }]).errors.length > 0, true);
+}
 
 console.log('spec tests passed');

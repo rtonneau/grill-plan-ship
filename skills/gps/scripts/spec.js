@@ -99,7 +99,7 @@ function coverage(projectRoot) {
   }
   if (result.uncovered.length > 0) {
     throw new GpsError(`${result.uncovered.length} delta scenario${result.uncovered.length === 1 ? ' is' : 's are'} named by no ticket:\n${lines.join('\n')}`,
-      'Name each as <capability>/<scenario> in a ticket\'s Acceptance Criteria.');
+      'Name each as `<capability>/<scenario>` (in backticks, exact) in a ticket\'s Acceptance Criteria.');
   }
   return { text: `✅ Every delta scenario is named by a ticket:\n${lines.join('\n')}`, data: result };
 }

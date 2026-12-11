@@ -224,7 +224,7 @@ h.assertFails(h.run(root, 'dispatch-prompt.js', ['1']), 1, /already Done/);
   fs.writeFileSync(path.join(h.sessionDir(c), '01-grill', 'spec', 'auth.md'), '## ADDED Requirements\n');
   const check = h.json(c, 'dispatch-prompt.js', checkArgs).call.prompt;
   assert.ok(check.includes(`- Spec delta: ${path.join(h.sessionDir(c), '01-grill', 'spec', 'auth.md')}`));
-  assert.match(check, /report any delta scenario that no ticket's Acceptance Criteria name as `<capability>\/<scenario>`/);
+  assert.match(check, /report any delta scenario that no ticket's Acceptance Criteria name as `<capability>\/<scenario>` in backticks, exactly\./);
 }
 
 // Scout explorer (/gps scout): one area, no session needed.

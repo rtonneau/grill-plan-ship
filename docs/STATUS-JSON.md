@@ -75,7 +75,7 @@ Decision 0018 records why.
 
 `{ at, event, phase, detail }`. `at` is an ISO time. `phase` is the phase after the event. `detail` is an object or null: ticket events carry `detail.ticket` (`"NN-<slug>"`), `ticket_blocked` adds `reason`, and `ticket_done` adds `commit`. Event names:
 
-`session_started`, `grill_written`, `plan_started`, `plan_written`, `branch_created`, `branch_renamed`, `spec_amended`, `ticket_started`, `ticket_blocked`, `ticket_resumed`, `ticket_done`, `handoff_saved`, `auto_started`, `changelog_written`, `scratch_cleaned`, `pr_opened`, `issue_created`, `issue_commented`, `issue_closed`, `session_finished`.
+`session_started`, `grill_written`, `plan_started`, `plan_written`, `branch_created`, `branch_renamed`, `spec_amended`, `spec_merged`, `ticket_started`, `ticket_blocked`, `ticket_resumed`, `ticket_done`, `handoff_saved`, `auto_started`, `changelog_written`, `scratch_cleaned`, `pr_opened`, `issue_created`, `issue_commented`, `issue_closed`, `session_finished`.
 
 Readers must accept names that aren't on this list.
 

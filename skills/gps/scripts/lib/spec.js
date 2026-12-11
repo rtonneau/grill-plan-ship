@@ -283,6 +283,54 @@ function renderSpec(spec) {
   return `${out.join('\n\n')}\n`;
 }
 
+// How many requirements a delta adds, modifies, removes and renames.
+const deltaCounts = (delta) => ({
+  added: delta.added.length, modified: delta.modified.length, removed: delta.removed.length, renamed: delta.renamed.length,
+});
+
+const describeCounts = (c) => `+${c.added} ~${c.modified} -${c.removed} →${c.renamed}`;
+
+// True when the spec already shows what the delta did: a merge that wrote the
+// spec but never got recorded. Changed requirements are compared by content,
+// so another change to the same one is not mistaken for it. A missing spec
+// stands for a merge that left no requirement.
+function deltaApplied(delta, livingSpec) {
+  if (!livingSpec) return delta.added.length + delta.modified.length + delta.renamed.length === 0;
+  const byName = new Map(livingSpec.requirements.map((r) => [r.name, r]));
+  const readded = new Set(delta.added.map((r) => r.name));
+  return (!delta.purpose || delta.purpose === livingSpec.purpose)
+    && delta.renamed.every(({ from, to }) => byName.has(to) && (readded.has(from) || !byName.has(from)))
+    && delta.removed.every(({ name }) => readded.has(name) || !byName.has(name))
+    && [...delta.modified, ...delta.added].every((r) => JSON.stringify(byName.get(r.name)) === JSON.stringify(r));
+}
+
+const titleOfCapability = (capability) => capability.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
+// What merging the session's deltas does to the living specs, nothing written.
+//   livings: [{ capability, text, spec }]    deltas: [{ capability, delta }]
+// Returns { errors: ['<capability>: <problem>'], writes: [{ capability, text }] }:
+// `text` is the new spec.md, or null when no requirement is left (delete it).
+// A delta the spec already shows (deltaApplied) writes nothing; one that fits
+// neither the spec nor its result is an error. A new capability without a
+// "# Title" is titled from its name.
+function planMerge(livings, deltas) {
+  const errors = [];
+  const writes = [];
+  for (const { capability, delta } of deltas) {
+    const living = livings.find((l) => l.capability === capability);
+    const spec = living ? living.spec : null;
+    const problems = validateDelta(delta, spec);
+    if (problems.length > 0) {
+      if (!deltaApplied(delta, spec)) errors.push(...problems.map((p) => `${capability}: ${p}`));
+      continue;
+    }
+    const merged = mergeDelta(spec, { ...delta, title: delta.title || titleOfCapability(capability) });
+    const text = merged ? renderSpec(merged) : null;
+    if (text !== (living ? living.text : null)) writes.push({ capability, text });
+  }
+  return { errors, writes };
+}
+
 module.exports = {
-  parseSpec, parseDelta, validateSpec, validateDelta, mergeDelta, renderSpec,
+  parseSpec, parseDelta, validateSpec, validateDelta, mergeDelta, renderSpec, deltaCounts, describeCounts, planMerge,
 };

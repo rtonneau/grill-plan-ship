@@ -17,4 +17,6 @@ It refuses tracked leftovers without staging them: review their ownership and co
 
 Failed delivery retains a local finish journal; fix the cause and rerun `finish.js` even if the session pointer was already cleared. Follow a reported `--commit` recovery after interrupted ticket completion. An unexpected hook commit blocks GPS pushes until the user reviews it and explicitly removes the named publication marker. Preserve user edits and native permission boundaries.
 
+**Spec mode** (`.work/specs/` exists): before anything is committed it refuses a delta scenario that no Done ticket's Acceptance Criteria name (planned sessions) and a delta that no longer applies to the branch's living specs (a newer base was merged in). Follow the hint: name the scenario in a ticket, or `spec.js amend <capability> --from <file>` (a change to agreed behavior is one user question; a chained finish stops and reports it). Finish then merges the delta into `.work/specs/`, commits it with the `.work/` record, and INDEX.md and the PR body list the capabilities as `+A ~M -R →N`.
+
 **Example:** `/gps finish`

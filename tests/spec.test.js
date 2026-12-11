@@ -67,7 +67,7 @@ const payload = (root, text) => {
 {
   const root = h.gitProject('gps-spec-cov-');
   h.shipReady(root, 'cov', [
-    { slug: 'a', body: '**Acceptance Criteria:**\n- [ ] Covers auth/Lockout after three tries\n\n**Notes:**\n\nSee also auth/Other.' },
+    { slug: 'a', body: '**Acceptance Criteria:**\n- [ ] Covers `auth/Lockout after three tries`\n\n**Notes:**\n\nSee also auth/Other.' },
     { slug: 'b' },
   ]);
   h.ok(root, 'spec.js', ['on']);

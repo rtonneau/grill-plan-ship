@@ -90,20 +90,25 @@ function criteriaText(ticketText) {
   return end === -1 ? rest : rest.slice(0, end);
 }
 
+// The backtick spans of a ticket's criteria, trimmed: the only place a scenario
+// is named, so a longer name never covers a shorter one. shortcut: a scenario
+// name holding a backtick cannot be named, rename it with spec.js amend.
+const namedSpans = (criteria) => new Set([...criteria.matchAll(/`([^`\n]+)`/g)].map((m) => m[1].trim()));
+
 // Each delta scenario with the tickets (done or pending) whose Acceptance
-// Criteria name it as "<capability>/<scenario>":
+// Criteria name it as `<capability>/<scenario>` (exact, case-sensitive):
 // { deltas: [{ capability, scenarios: [{ name, tickets: [{ num, done }] }] }], uncovered: ['<capability>/<scenario>'] }.
 // Finish reuses it.
 function deltaCoverage(sessionDir) {
   const tickets = listTickets(sessionDir).tickets.map((t) => ({
-    num: t.num, done: t.done, criteria: criteriaText(fs.readFileSync(t.ticketPath, 'utf-8')),
+    num: t.num, done: t.done, named: namedSpans(criteriaText(fs.readFileSync(t.ticketPath, 'utf-8'))),
   }));
   const uncovered = [];
   const deltas = readSessionDeltas(sessionDir).map(({ capability, delta }) => ({
     capability,
     scenarios: deltaScenarios(delta).map((name) => {
       const key = traceKey(capability, name);
-      const named = tickets.filter((t) => t.criteria.includes(key)).map(({ num, done }) => ({ num, done }));
+      const named = tickets.filter((t) => t.named.has(key)).map(({ num, done }) => ({ num, done }));
       if (named.length === 0) uncovered.push(key);
       return { name, tickets: named };
     }),

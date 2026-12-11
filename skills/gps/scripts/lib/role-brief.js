@@ -28,7 +28,7 @@ const SPEC_RULES = {
   implementer: ' With a spec delta listed above, implement so the scenarios the criteria name hold and the listed living specs\' other requirements stay true; new tests may name a scenario (`scenario: <capability>/<name>`); report a spec mismatch instead of silently diverging.',
   reviewer: ' With a spec delta listed above, check the diff against the scenarios the criteria name and the listed requirements; a violated requirement or unmet scenario is a P1 finding.',
   'branch-reviewer': ' With a spec delta listed above, check the diff against its scenarios and the listed requirements; a violated requirement or unmet scenario is a P1 finding.',
-  'plan-checker': ' With a spec delta listed above, report any delta scenario that no ticket\'s Acceptance Criteria name as `<capability>/<scenario>`.',
+  'plan-checker': ' With a spec delta listed above, report any delta scenario that no ticket\'s Acceptance Criteria name as `<capability>/<scenario>` in backticks, exactly.',
 };
 
 // The spec delta files of the session and the living specs of the capabilities they touch, as bullet lines (none outside spec mode or without a delta).
