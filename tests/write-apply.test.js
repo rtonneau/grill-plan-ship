@@ -93,7 +93,7 @@ const sections = (headings) => `**Size:** Standard\n\n${headings.map((x) => `## 
   assert.strictEqual(fs.readFileSync(path.join(ticketsDir, '02-b.md'), 'utf-8'), '# Ticket 02: b\n\nDo b.\n');
   const plan = fs.readFileSync(path.join(planDir, 'plan.md'), 'utf-8');
   assert.match(plan, /^# Implementation Plan/);
-  assert.match(plan, /\*\*Estimated effort:\*\* 1 day/);
+  assert.doesNotMatch(plan, /Estimated effort/);
   assert.doesNotMatch(plan, /gps:fill/);
   const written = h.history(root).pop();
   assert.strictEqual(written.event, 'plan_written');

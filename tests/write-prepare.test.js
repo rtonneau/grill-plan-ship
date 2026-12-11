@@ -47,10 +47,10 @@ const GRILL_SECTIONS = [
   h.ok(root, 'plan.js');
   const plan = h.json(root, 'write-prepare.js');
   assert.strictEqual(plan.target, 'plan');
-  assert.deepStrictEqual(plan.fields, ['Estimated effort']);
+  assert.deepStrictEqual(plan.fields, []);
   assert.strictEqual(plan.branchPattern, undefined, 'no Branch without GitHub');
   assert.strictEqual(plan.ticketSeparator, '--- ticket: NN-<slug> ---');
-  assert.match(plan.skeleton, /^\*\*Estimated effort:\*\* <!-- gps:fill/);
+  assert.doesNotMatch(plan.skeleton, /Estimated effort/);
   assert.match(plan.skeleton, /\n--- ticket: 01-<slug> ---\n\n\*\*Model:\*\* <!-- gps:fill fast \| medium \| heavy \| inherit -->/);
   assert.match(h.ok(root, 'write-prepare.js').out, /Repeat the ticket block once per approved ticket/);
 

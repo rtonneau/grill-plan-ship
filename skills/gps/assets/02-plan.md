@@ -2,7 +2,6 @@
 
 **Session:** {{ feature-name }}
 **Date:** {{ timestamp }}
-**Estimated effort:** <!-- gps:fill N hours/days -->
 
 ## Strategy
 
