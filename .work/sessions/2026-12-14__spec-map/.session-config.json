@@ -158,15 +158,48 @@
         "ticket": "04-references-and-docs",
         "commit": "3f4b06a"
       }
+    },
+    {
+      "at": "2026-12-14T14:46:39.409Z",
+      "event": "changelog_written",
+      "phase": "finish-pending",
+      "detail": {
+        "bump": "minor"
+      }
+    },
+    {
+      "at": "2026-12-14T14:46:46.201Z",
+      "event": "pr_opened",
+      "phase": "finish-pending",
+      "detail": {
+        "url": "https://github.com/rtonneau/grill-plan-ship/pull/70"
+      }
+    },
+    {
+      "at": "2026-12-14T14:46:39.836Z",
+      "event": "session_finished",
+      "phase": "finished",
+      "files": [
+        "INDEX.md"
+      ]
     }
   ],
   "start_commit": "d42ae785a86b229fb71dbbd50740651668dae16a",
-  "current_phase": "finish-pending",
+  "current_phase": "finished",
   "git": {
     "branch": "feat/spec-map",
     "base_branch": "main",
     "branch_created_at": "2026-12-14T14:16:58.665Z",
-    "pr_url": null
+    "pr_url": "https://github.com/rtonneau/grill-plan-ship/pull/70"
   },
-  "ship_mode": "delegate"
+  "ship_mode": "delegate",
+  "changelog": {
+    "bump": "minor",
+    "floor": "minor",
+    "reason": null,
+    "bullets": 3,
+    "path": ".work/changelog/2026-12-14__spec-map.md",
+    "written_at": "2026-12-14T14:46:39.398Z"
+  },
+  "finished_at": "2026-12-14T14:46:39.836Z"
 }
