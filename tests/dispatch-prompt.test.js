@@ -233,8 +233,8 @@ h.assertFails(h.run(root, 'dispatch-prompt.js', ['1']), 1, /already Done/);
   assert.ok(!fs.existsSync(path.join(r, '.work', 'sessions')), 'no session exists');
   h.assertFails(h.run(r, 'dispatch-prompt.js', ['--role', 'scout']), 2, /needs --area/);
   h.assertFails(h.run(r, 'dispatch-prompt.js', ['1', '--role', 'scout', '--area', 'x']), 2, /takes no ticket number/);
-  h.assertFails(h.run(root, 'dispatch-prompt.js', ['1', '--area', 'x']), 2, /only used by the scout role/);
-  h.assertFails(h.run(root, 'dispatch-prompt.js', ['1', '--direction', 'x']), 2, /only used by the scout role/);
+  h.assertFails(h.run(root, 'dispatch-prompt.js', ['1', '--area', 'x']), 2, /only used by roles that take an area/);
+  h.assertFails(h.run(root, 'dispatch-prompt.js', ['1', '--direction', 'x']), 2, /only used by roles that take an area/);
   const scout = h.json(r, 'dispatch-prompt.js', ['--role', 'scout', '--area', 'Session store', '--direction', 'fewer files']);
   const codexScout = h.json(r, 'dispatch-prompt.js', ['--role', 'scout', '--area', 'Session store', '--direction', 'fewer files', '--host', 'codex']);
   assert.strictEqual(scout.area, 'Session store');
@@ -248,6 +248,27 @@ h.assertFails(h.run(root, 'dispatch-prompt.js', ['1']), 1, /already Done/);
   assert.doesNotMatch(scout.call.prompt, /\{\{/, 'every slot filled');
   assert.match(h.json(r, 'dispatch-prompt.js', ['--role', 'scout', '--area', 'cli']).call.prompt, /Direction: none given/);
   assert.ok(!fs.existsSync(path.join(r, '.work', 'sessions')), 'read-only: still no session');
+}
+
+// Spec mapper (/gps spec map): one area, no session needed, the same area handling as the scout.
+{
+  const r = h.tempProject();
+  h.assertFails(h.run(r, 'dispatch-prompt.js', ['--role', 'spec-mapper']), 2, /needs --area/);
+  const mapper = h.json(r, 'dispatch-prompt.js', ['--role', 'spec-mapper', '--area', 'Session store', '--direction', 'hot paths']);
+  const codexMapper = h.json(r, 'dispatch-prompt.js', ['--role', 'spec-mapper', '--area', 'Session store', '--direction', 'hot paths', '--host', 'codex']);
+  assert.strictEqual(mapper.call.subagent_type, 'grill-plan-ship:gps-spec-mapper');
+  assert.strictEqual(mapper.call.prompt, codexMapper.call.message, 'both hosts read the same spec mapper brief');
+  assert.strictEqual(codexMapper.call.task_name, 'gps_spec_map_session_store', 'one task name per area');
+  assert.match(mapper.call.prompt, /^# GPS spec-mapper: area Session store/);
+  assert.match(mapper.call.prompt, /Direction: hot paths/);
+  assert.match(mapper.call.prompt, /MAPPED — no candidates/);
+  assert.match(mapper.call.prompt, /`gap`/);
+  assert.doesNotMatch(mapper.call.prompt, /\{\{|scout/i, 'every slot filled, no scout naming');
+  assert.match(h.json(r, 'dispatch-prompt.js', ['--role', 'spec-mapper', '--area', 'cli']).call.prompt, /Direction: none given: map every/);
+  assert.match(mapper.call.prompt, /- none: spec mode is off/);
+  fs.mkdirSync(path.join(r, '.work', 'specs', 'login'), { recursive: true });
+  fs.writeFileSync(path.join(r, '.work', 'specs', 'login', 'spec.md'), '# login\n');
+  assert.match(h.json(r, 'dispatch-prompt.js', ['--role', 'spec-mapper', '--area', 'cli']).call.prompt, /- login: .*spec\.md/);
 }
 
 h.done('dispatch-prompt.test.js');

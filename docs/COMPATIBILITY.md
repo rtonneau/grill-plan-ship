@@ -27,10 +27,10 @@ Windows 11, Claude Code 2.1.332, Node 25.6.1. Disposable git repository under th
 | Plugin agent by scoped type | **PASS (Live):** with `--plugin-dir <this repo>`, an `Agent` call with `subagent_type: grill-plan-ship:gps-reviewer` started the plugin agent. The docs show the scoped form only for `@`-mentions and `--agent`; this confirms it for the Agent tool. |
 | Read-only tool limits | **PASS, limited (Live):** the reviewer child had no Write, Edit or Agent. Asked to create a file, it wrote it through Bash. `disallowedTools` removes tools; it does not stop shell writes, which the brief alone forbids. PowerShell was also available on Windows. |
 | Fallback when the plugin is not loaded | **PASS (Live):** without `--plugin-dir` (installed 4.1.0, no agents), the call failed with `Agent type 'grill-plan-ship:gps-reviewer' not found. Available agents: …`. The host substitutes nothing on its own; the lifecycle tells the parent to spawn `general-purpose` with the same prompt and say so. |
-| Brief construction for five roles | **PASS (Fixture):** identical role text on both hosts; ticket, session (branch reviewer, plan checker) and session-less (scout) roles; argument refusals; read-only dispatch. `tests/skill.test.js` keeps `agents/` and `ROLES` in step. |
+| Brief construction for six roles | **PASS (Fixture):** identical role text on both hosts; ticket, session (branch reviewer, plan checker) and session-less (scout, spec mapper) roles; argument refusals; read-only dispatch. `tests/skill.test.js` keeps `agents/` and `ROLES` in step. |
 | Codex | **NOT TESTED** live: Codex calls are unchanged apart from the new briefs; plugins still cannot bundle agents (**Docs**). |
 
-**Not tested:** the plan checker, branch reviewer and scout explorer as part of a real `/gps plan`, `/gps finish --review` or `/gps scout` run on either host; the implementer agent live; `disallowedTools` under other permission modes.
+**Not tested:** the plan checker, branch reviewer, scout explorer and spec mapper as part of a real `/gps plan`, `/gps finish --review`, `/gps scout` or `/gps spec map` run on either host; the implementer agent live; `disallowedTools` under other permission modes.
 
 ## Shared behavioral roles — 2026-11-05
 

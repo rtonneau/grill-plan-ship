@@ -9,7 +9,7 @@
  * ticket-start.js <number> first, the prompt points at its log. The
  * branch-reviewer (/gps finish --review) reviews the session from --base;
  * the plan-checker (/gps plan) checks the drafted plan payload before it is saved;
- * the scout (/gps scout) explores one --area, toward an optional --direction, with no session.
+ * the scout (/gps scout) and the spec mapper (/gps spec map) take one --area, toward an optional --direction, with no session.
  * The parent owns acceptance, Git writes and session state (decision 0016).
  * --model overrides the portable tier (fast, medium, heavy, inherit).
  * --effort overrides low, medium, high, xhigh or inherit (no max). Read-only.
@@ -23,6 +23,7 @@ const { MAX_EFFORT_REASON } = require('./lib/ticket-model');
 const { UsageError } = require('./lib/guard');
 const { readConfig } = require('./lib/project-config');
 const { ROLES, buildDispatch } = require('./lib/host-dispatch');
+const { readLivingSpecs } = require('./lib/spec-store');
 
 const SHA = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 
@@ -36,7 +37,7 @@ function checkArgs([arg], options) {
   if (spec.base && !SHA.test(options.base || '')) throw new UsageError(`--base must be a full commit SHA for ${role} dispatch.`);
   if (!spec.base && options.base !== null) throw new UsageError('--base is only used by the reviewer roles.');
   if (spec.noSession && !(options.area || '').trim()) throw new UsageError(`The ${role} role needs --area "<architecture area>".`);
-  if (!spec.noSession && (options.area !== null || options.direction !== null)) throw new UsageError('--area and --direction are only used by the scout role.');
+  if (!spec.noSession && (options.area !== null || options.direction !== null)) throw new UsageError('--area and --direction are only used by roles that take an area.');
   const host = options.host || 'claude';
   if (!['claude', 'codex'].includes(host)) throw new UsageError('--host must be one of: claude, codex.');
   if (options.model !== null && !TICKET_MODELS.includes(options.model)) {
@@ -63,13 +64,16 @@ function sessionFiles(role, sessionDir) {
   return [resume, `- Plan: ${path.join(sessionDir, '02-plan', 'plan.md')}`, `- Tickets: ${path.join(sessionDir, '02-plan', 'tickets')}`].join('\n');
 }
 
-// The scout explores one architecture area, with no session: its task name carries
-// the area so several explorers can run side by side.
-function scoutSubject(spec, area, direction) {
+// The living specs, as bullet lines (the spec mapper compares the code against them).
+const livingSpecLines = (projectRoot) => readLivingSpecs(projectRoot).map(({ capability, file }) => `- ${capability}: ${file}`).join('\n') || '- none: spec mode is off or no capability has a living spec yet';
+
+// A role that takes an area runs with no session: its task name carries the area so
+// several can run side by side.
+function areaSubject(spec, area, direction, projectRoot) {
   const slug = area.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'area';
   return {
     label: `area "${area}"`, id: area, name: area, task: `gps_${spec.task}_${slug}`, model: 'inherit', effort: 'inherit',
-    vars: { area, direction: direction || 'none given: report the strongest improvements you find' },
+    vars: { area, direction: direction || spec.noDirection, livingSpecs: livingSpecLines(projectRoot) },
   };
 }
 
@@ -82,7 +86,7 @@ main({
     let about;
     let scratchDir = '';
     if (spec.noSession) {
-      about = scoutSubject(spec, options.area.trim(), (options.direction || '').trim());
+      about = areaSubject(spec, options.area.trim(), (options.direction || '').trim(), projectRoot);
     } else {
       const { sessionId, sessionDir, config } = resolveSession(projectRoot);
       about = subject(role, spec, arg, sessionId, sessionDir, projectRoot);

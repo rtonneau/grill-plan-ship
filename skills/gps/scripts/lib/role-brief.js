@@ -14,11 +14,11 @@ const { commitExists } = require('./git');
 const { PAYLOAD_FILENAME } = require('./write-payload');
 const { isSpecMode, livingSpecPath, sessionDeltaPaths } = require('./spec-store');
 
-// Ticket roles open with the ticket header, the scout with its area, others with the
+// Ticket roles open with the ticket header, area roles with their area, others with the
 // session header; the rules every role shares follow, then the role's own brief.
 function buildPrompt(role, vars) {
   const spec = ROLES[role];
-  const context = loadTemplate((spec.ticket && 'role-context.md') || (spec.noSession && 'role-scout-context.md') || 'role-session-context.md');
+  const context = loadTemplate((spec.ticket && 'role-context.md') || (spec.noSession && 'role-area-context.md') || 'role-session-context.md');
   const text = `${context}${loadTemplate('role-rules.md')}\n${loadTemplate(`role-${role}.md`)}`;
   return renderTemplate(text, { role, ...vars }).trimEnd();
 }
