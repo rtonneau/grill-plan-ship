@@ -86,6 +86,30 @@
         "ticket": "01-map-signals",
         "commit": "67ecec8"
       }
+    },
+    {
+      "at": "2026-12-14T14:30:05.378Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-map-save.md",
+        "03-implement/02-map-save/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-map-save"
+      }
+    },
+    {
+      "at": "2026-12-14T14:35:12.713Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-map-save/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-map-save",
+        "commit": "30f8fbf"
+      }
     }
   ],
   "start_commit": "d42ae785a86b229fb71dbbd50740651668dae16a",
