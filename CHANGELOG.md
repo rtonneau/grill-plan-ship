@@ -2,6 +2,18 @@
 
 All notable changes to grill-plan-ship. Versions follow [semantic versioning](https://semver.org/).
 
+## 4.3.0 (2026-12-14)
+
+- Spec-driven development (opt-in): `/gps spec on` keeps living specs in `.work/specs/` in OpenSpec syntax, and `/gps spec baseline` describes existing code as capabilities with requirements and WHEN/THEN scenarios.
+- In spec mode the grill drafts a spec delta (ADDED, MODIFIED, REMOVED, RENAMED requirements) with the design; `spec.js amend` changes it during the session.
+- Ticket criteria name the delta scenarios they cover as `<capability>/<scenario>` in backticks; `/gps finish` refuses while a scenario is named by no ticket, then merges the delta into the living specs and lists the changes in INDEX.md and the PR.
+- Implementer and reviewer briefs list the session's spec delta and the living specs it touches; reviewers treat a violated requirement as a P1 finding.
+- `/gps status` shows the session's spec delta, and `status.js --json` gains an additive `spec` field.
+- Briefs and `ticket-start.js` label the ticket path `Ticket:` instead of `Spec:`.
+- `/gps spec map [direction]` ranks the areas of a codebase that deserve a living spec, marks each `specced`, `partial` or `unspecced`, and prints the `/gps spec baseline` or `/gps start` line to run next. In spec mode the map is saved as a dated `.work/specs/MAP.md`, and `/gps spec` shows its age.
+- A new read-only `spec-mapper` role explores one area per child on large codebases.
+- In spec mode, the grill offers to baseline an area the request touches when no living spec covers it.
+
 ## 4.2.3 (2026-12-11)
 
 - The plan template no longer has an "Estimated effort" field.
