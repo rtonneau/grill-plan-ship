@@ -348,6 +348,14 @@ function commitFilesSince(projectRoot, days) {
   return out ? out.split('\0').slice(1).map(lines) : [];
 }
 
+// Number of commits in `sha..HEAD` that change something other than `exceptPath`
+// (a project-relative file); null when `sha` is not a commit of this repository.
+function commitsSince(projectRoot, sha, exceptPath) {
+  if (!/^[0-9a-f]{7,40}$/.test(sha)) return null;
+  const out = tryGit(projectRoot, ['rev-list', '--count', `${sha}..HEAD`, ...(exceptPath ? ['--', '.', `:(exclude,literal)${exceptPath}`] : [])]);
+  return out === null ? null : Number(out);
+}
+
 // True when `relPath` has changes git would commit: modified, staged or
 // untracked (ignored files never count).
 function pathHasChanges(projectRoot, relPath) {
@@ -770,6 +778,7 @@ module.exports = {
   isTracked,
   trackedFiles,
   commitFilesSince,
+  commitsSince,
   pathHasChanges,
   isIgnored,
   commitRemainingChanges,

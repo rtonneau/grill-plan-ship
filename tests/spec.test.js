@@ -207,4 +207,75 @@ const payload = (root, text) => {
   h.assertFails(h.run(root, 'spec.js', ['map', '--session']), 2, /--session only goes with validate/);
 }
 
+// map --from: validates everything first, orders the rows, saves MAP.md only with spec mode on.
+{
+  const root = h.gitProject('gps-spec-map-save-');
+  const outside = h.tempProject();
+  const entries = (rows, direction = 'auth first') => {
+    const file = path.join(outside, 'entries.json');
+    fs.writeFileSync(file, JSON.stringify({ direction, rows }));
+    return file;
+  };
+  const row = (slug, status, strength, extra = {}) => ({ slug, status, strength, purpose: `${slug} purpose`, files: [`src/${slug}`], requirements: 1, ...extra });
+
+  // spec mode off: printed, not saved, no .work/specs/.
+  const off = h.ok(root, 'spec.js', ['map', '--from', entries([row('billing', 'unspecced', 'Strong')])]);
+  assert.match(off.out, /\/gps spec baseline billing \(src\/billing\)[\s\S]*not saved[\s\S]*Next: \/gps spec on/);
+  assert.ok(!fs.existsSync(path.join(root, '.work', 'specs')));
+  h.assertFails(h.run(root, 'spec.js', ['map', '--from', entries([row('auth', 'specced', 'Strong')])]), 1, /no living spec auth/);
+
+  h.ok(root, 'spec.js', ['on']);
+  write(root, '.work/specs/auth/spec.md', SPEC('Auth'));
+  write(root, '.work/specs/mid/spec.md', SPEC('Mid'));
+  write(root, '.work/specs/MAP.md', 'old\n');
+  h.git(root, 'add', '.');
+  h.git(root, 'commit', '-q', '-m', 'specs');
+  const before = h.git(root, 'status', '--porcelain');
+
+  // every problem listed, nothing written.
+  const bad = h.run(root, 'spec.js', ['map', '--from', entries([
+    row('Bad Slug', 'specced', 'Strong'), row('a', 'partial', 'Strong'), row('a', 'unspecced', 'Nope'),
+    row('auth', 'unspecced', 'Strong'), row('ghost', 'partial', 'Strong', { gap: 'x' }), row('n', 'unspecced', 'Strong', { files: [], requirements: -1 }),
+  ])]);
+  h.assertFails(bad, 1, /slug must be[\s\S]*a partial row needs[\s\S]*duplicate slug[\s\S]*strength must be[\s\S]*unspecced but a living spec auth exists[\s\S]*no living spec ghost[\s\S]*files must be[\s\S]*requirements must be/);
+  assert.strictEqual(h.git(root, 'status', '--porcelain'), before);
+  assert.ok(fs.readFileSync(path.join(root, '.work/specs/MAP.md'), 'utf-8') === 'old\n');
+  h.assertFails(h.run(root, 'spec.js', ['map', '--from', path.join(root, 'nope.json')]), 1, /Cannot read the map entries/);
+
+  // ordered by strength, specced after the others of equal strength; saved and committed alone.
+  write(root, 'unrelated.txt', 'dirty\n');
+  const good = entries([
+    row('zeta', 'unspecced', 'Speculative'), row('auth', 'specced', 'Strong'), row('beta', 'unspecced', 'Strong'),
+    row('mid', 'partial', 'Worth exploring', { gap: 'no lockout' }),
+  ]);
+  const out = h.ok(root, 'spec.js', ['map', '--from', good]).out;
+  const order = ['beta', 'auth', 'mid', 'zeta'].map((s) => out.indexOf(`| ${s} |`));
+  assert.ok(order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1])), 'strength order');
+  assert.match(out, /`\/gps start mid`/);
+  const map = fs.readFileSync(path.join(root, '.work/specs/MAP.md'), 'utf-8');
+  assert.match(map, /^Date: \d{4}-\d\d-\d\d$/m);
+  assert.match(map, /^Commit: [0-9a-f]{40}$/m);
+  assert.match(map, /^Direction: auth first$/m);
+  assert.strictEqual(h.git(root, 'log', '-1', '--format=%s'), 'chore(gps): spec map');
+  assert.deepStrictEqual(h.git(root, 'show', '--name-only', '--format=', 'HEAD').split('\n'), ['.work/specs/MAP.md']);
+
+  // a second run replaces it; list shows the stamp, MAP.md is no capability, an unknown commit shows the date alone.
+  h.ok(root, 'spec.js', ['map', '--from', entries([row('beta', 'unspecced', 'Strong')], null)]);
+  assert.match(fs.readFileSync(path.join(root, '.work/specs/MAP.md'), 'utf-8'), /^Direction: none$/m);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, '.work/specs/MAP.md'), 'utf-8'), /zeta/);
+  assert.match(h.ok(root, 'spec.js').out, /2 capabilities\)[\s\S]*Spec map saved \d{4}-\d\d-\d\d \(0 commits since\)/);
+  write(root, 'more.txt', 'x\n');
+  h.git(root, 'add', 'more.txt');
+  h.git(root, 'commit', '-q', '-m', 'more');
+  assert.match(h.ok(root, 'spec.js').out, /\(1 commit since\)/);
+  write(root, '.work/specs/MAP.md', 'Date: 2020-01-01\nCommit: ' + 'a'.repeat(40) + '\n');
+  assert.match(h.ok(root, 'spec.js').out, /Spec map saved 2020-01-01\.$/m);
+  assert.strictEqual(h.json(root, 'spec.js', ['list']).capabilities.length, 2);
+
+  // no capability: the Next line names spec map.
+  const empty = h.gitProject('gps-spec-map-empty-');
+  h.ok(empty, 'spec.js', ['on']);
+  assert.match(h.ok(empty, 'spec.js').out, /Next: \/gps spec map/);
+}
+
 console.log('spec.test.js: all assertions passed');

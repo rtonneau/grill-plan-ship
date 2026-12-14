@@ -9,7 +9,7 @@ const {
   readRecentCommits, readGitStatus, commitFiles, restoreFromHead, commitExists, describeCommit,
   commitWorkDir, commitRemainingChanges, describeWorkCommit, branchesHolding, isIgnored, GPS_WORK_PATHS,
   failureReason, commitMessages, defaultBranch, isCleanTree, tagExists, createTag, headCommit, pushWithTags, remoteHasTag, remoteBranchAt, headSha, fetchBehind,
-  commitFilesSince, safeGitArgs, gitPrivatePath, pushBranch, changedTrackedFiles,
+  commitFilesSince, commitsSince, safeGitArgs, gitPrivatePath, pushBranch, changedTrackedFiles,
 } = require('../../skills/gps/scripts/lib/git');
 
 const readGitStatusSummary = (root, dir) => readGitStatus(root, dir).session;
@@ -720,6 +720,11 @@ assert.ok(!/safe\.directory C:/.test(dubious), 'the misleading suggestion is not
   fixtureGit(root, 'commit', '-q', '-am', 'two');
   const found = commitFilesSince(root, 180);
   assert.deepStrictEqual(found.map((f) => f.slice().sort()), [['a.js'], ['a.js', 'd/b.js'], ['app.js']]);
+  // commitsSince: commits after a sha; null for an unknown sha or a non-sha.
+  assert.strictEqual(commitsSince(root, headSha(root)), 0);
+  assert.strictEqual(commitsSince(root, 'HEAD~1'), null);
+  assert.strictEqual(commitsSince(root, headSha(root), 'a.js'), 0);
+  assert.strictEqual(commitsSince(root, 'f'.repeat(40)), null);
   assert.deepStrictEqual(commitFilesSince(fs.mkdtempSync(path.join(os.tmpdir(), 'gps-git-since-none-')), 180), []);
   fs.rmSync(root, { recursive: true, force: true });
 }

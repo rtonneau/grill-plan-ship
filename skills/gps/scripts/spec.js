@@ -7,6 +7,7 @@
  * spec.js coverage [--json]                     which tickets name each delta scenario
  * spec.js baseline --from <payload> [--json]    write and commit the first living specs of an existing area
  * spec.js map [--json]                         signals for mapping an existing area (writes nothing): capabilities, directories, seeds, Ideas
+ * spec.js map --from <entries.json> [--json]   print the spec map; with spec mode on, save it as .work/specs/MAP.md and commit it
  * spec.js amend <capability> --from <file>      replace (or add) the session's delta for a capability
  *
  * /gps spec. A baseline payload holds one block per capability:
@@ -22,14 +23,14 @@
 const fs = require('fs');
 const path = require('path');
 const { main } = require('./lib/cli');
-const { GpsError, UsageError, isSlug, toLines, replaceFile } = require('./lib/guard');
+const { GpsError, UsageError, isSlug, toLines, replaceFile, mdCell, localDate } = require('./lib/guard');
 const { parseSpec, parseDelta, validateSpec, validateDelta, renderSpec } = require('./lib/spec');
-const { commitFiles } = require('./lib/git');
+const { commitFiles, headSha } = require('./lib/git');
 const { resolveSession } = require('./lib/session-store');
 const { resolveWriteTarget } = require('./lib/write-target');
 const { recordEvent, sessionPath } = require('./lib/history');
 const {
-  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, readSessionDeltas, traceKey, tracedKeys, deltaCoverage, areaSignals, pendingSeedSlugs, openIdeaNames,
+  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, readSessionDeltas, traceKey, tracedKeys, deltaCoverage, areaSignals, pendingSeedSlugs, openIdeaNames, mapPath, readMapStamp,
 } = require('./lib/spec-store');
 
 const MARKER_RE = /^--- spec: (.+?) ---\s*$/;
@@ -55,12 +56,15 @@ function list(projectRoot) {
     lines.push(`- ${c.capability}: ${c.requirements} requirements, ${c.scenarios.length} scenarios`);
     for (const s of c.scenarios) lines.push(`  - ${s.traced ? 'traced' : 'untraced'}: ${s.name}`);
   }
-  if (capabilities.length === 0) lines.push('Next: /gps spec baseline (describe the area already built), or /gps start <feature-name>.');
-  return { text: lines.join('\n'), data: { enabled: true, capabilities } };
+  const saved = readMapStamp(projectRoot);
+  if (saved) lines.push(`Spec map saved ${saved.date}${saved.commits === null ? '' : ` (${saved.commits} ${saved.commits === 1 ? 'commit' : 'commits'} since)`}.`);
+  if (capabilities.length === 0) lines.push('Next: /gps spec map (or /gps spec baseline <area>), or /gps start <feature-name>.');
+  return { text: lines.join('\n'), data: { enabled: true, capabilities, map: saved } };
 }
 
 // Read-only signals for mapping an existing area: the agent explores, then writes the map.
-function map(projectRoot) {
+function map(projectRoot, { from }) {
+  if (from) return saveMap(projectRoot, from);
   const capabilities = readLivingSpecs(projectRoot).map(({ capability, spec }) => ({
     capability, purpose: spec.purpose, requirements: spec.requirements.length,
   }));
@@ -72,6 +76,77 @@ function map(projectRoot) {
   lines.push(`Open Ideas (${data.ideas.length})`, ...data.ideas.map((i) => `- ${i}`));
   lines.push('Next: explore the directories, then run spec.js map --from <entries.json>.');
   return { text: lines.join('\n'), data };
+}
+
+const STATUSES = ['specced', 'partial', 'unspecced'];
+const STRENGTHS = ['Strong', 'Worth exploring', 'Speculative'];
+const isText = (v) => typeof v === 'string' && v.trim() !== '';
+
+// The payload { direction, rows } checked against the living specs: the rows, or every problem.
+function checkMapEntries(projectRoot, file) {
+  let entries;
+  try {
+    entries = JSON.parse(fs.readFileSync(file, 'utf-8'));
+  } catch (err) {
+    throw new GpsError(`Cannot read the map entries ${file}: ${err.message}`, 'Write { "direction": ..., "rows": [...] } to that file first.');
+  }
+  const errors = [];
+  if (!entries || typeof entries !== 'object' || Array.isArray(entries) || !Array.isArray(entries.rows)) {
+    throw failList('The map entries are malformed:', ['expected { "direction": <text or null>, "rows": [...] }']);
+  }
+  if (entries.direction !== null && typeof entries.direction !== 'string') errors.push('direction must be text or null');
+  const living = new Set(readLivingSpecs(projectRoot).map((l) => l.capability));
+  const seen = new Set();
+  entries.rows.forEach((row, i) => {
+    const at = `row ${i + 1}${row && row.slug ? ` (${row.slug})` : ''}`;
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return errors.push(`${at}: must be an object`);
+    if (!isSlug(row.slug)) errors.push(`${at}: slug must be a lowercase slug (letters, digits, hyphens)`);
+    else if (seen.has(row.slug)) errors.push(`${at}: duplicate slug`);
+    else seen.add(row.slug);
+    if (!STATUSES.includes(row.status)) errors.push(`${at}: status must be one of ${STATUSES.join(', ')}`);
+    if (!STRENGTHS.includes(row.strength)) errors.push(`${at}: strength must be one of ${STRENGTHS.join(', ')}`);
+    if (!isText(row.purpose)) errors.push(`${at}: purpose must be non-empty text`);
+    if (!Array.isArray(row.files) || row.files.length === 0 || !row.files.every(isText)) errors.push(`${at}: files must be a non-empty list of paths`);
+    if (!Number.isInteger(row.requirements) || row.requirements < 0) errors.push(`${at}: requirements must be a non-negative integer`);
+    if (row.status === 'partial' && !isText(row.gap)) errors.push(`${at}: a partial row needs a non-empty gap`);
+    if (isSlug(row.slug) && STATUSES.includes(row.status)) {
+      if (row.status !== 'unspecced' && !living.has(row.slug)) errors.push(`${at}: status ${row.status} but no living spec ${row.slug}`);
+      if (row.status === 'unspecced' && living.has(row.slug)) errors.push(`${at}: status unspecced but a living spec ${row.slug} exists`);
+    }
+  });
+  if (errors.length > 0) throw failList(`${errors.length} map problem${errors.length === 1 ? '' : 's'} (nothing was written):`, errors, 'Fix the entries file and run spec.js map --from again.');
+  return entries;
+}
+
+const nextCommand = (row) => (row.status === 'unspecced' ? `/gps spec baseline ${row.slug} (${row.files.join(', ')})` : row.status === 'partial' ? `/gps start ${row.slug}` : '');
+
+function saveMap(projectRoot, from) {
+  const entries = checkMapEntries(projectRoot, from);
+  const rank = (row) => STRENGTHS.indexOf(row.strength) * 2 + (row.status === 'specced' ? 1 : 0);
+  const rows = entries.rows.map((r) => ({ ...r, next: nextCommand(r) })).sort((a, b) => rank(a) - rank(b) || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+  const table = [
+    '| Slug | Status | Strength | Purpose | Files | Requirements | Gap | Next |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...rows.map((r) => `| ${[r.slug, r.status, r.strength, r.purpose, r.files.join(', '), r.requirements, r.gap || '', r.next ? `\`${r.next}\`` : ''].map(mdCell).join(' | ')} |`),
+  ].join('\n');
+  const date = localDate();
+  const sha = headSha(projectRoot);
+  const data = { direction: entries.direction, rows, date, sha, saved: false };
+  if (!isSpecMode(projectRoot)) {
+    return { text: `${table}\n\nThe map was not saved: spec mode is off.\nNext: /gps spec on`, data };
+  }
+  const file = mapPath(projectRoot);
+  const stamp = [`Date: ${date}`, `Commit: ${sha || 'none'}`, `Direction: ${entries.direction || 'none'}`].join('\n');
+  replaceFile(file, `# Spec map\n\n${stamp}\n\n${table}\n`);
+  const rel = path.relative(projectRoot, file).split(path.sep).join('/');
+  const commit = commitFiles(projectRoot, [rel], 'chore(gps): spec map');
+  if (!commit.ok) {
+    throw new GpsError(`Wrote ${rel} but could not commit it: ${commit.reason}`, `Commit it by hand: ${commit.commands.join(' && ')}`);
+  }
+  return {
+    text: `${table}\n\n✅ Map saved and committed (${commit.sha ? commit.sha.slice(0, 7) : 'no sha'}): ${rel}\nNext: pick a row and run its command.`,
+    data: { ...data, saved: true, path: rel, sha: sha, commit: commit.sha },
+  };
 }
 
 function on(projectRoot) {
@@ -212,16 +287,16 @@ function amend(projectRoot, capability, { from }) {
 }
 
 main({
-  usage: 'spec.js [list|on|validate [--session]|coverage|map|baseline --from <payload>|amend <capability> --from <file>] [--json]',
+  usage: 'spec.js [list|on|validate [--session]|coverage|map [--from <entries.json>]|baseline --from <payload>|amend <capability> --from <file>] [--json]',
   positionals: { min: 0, max: 2 },
   options: { from: 'string', session: 'boolean' },
   run({ positionals, options, projectRoot }) {
     const command = positionals[0] || 'list';
-    if (options.from && command !== 'baseline' && command !== 'amend') throw new UsageError('--from only goes with baseline or amend.');
+    if (options.from && !['baseline', 'amend', 'map'].includes(command)) throw new UsageError('--from only goes with baseline, amend or map.');
     if (positionals.length > 1 && command !== 'amend') throw new UsageError(`${command} takes no argument.`);
     if (options.session && command !== 'validate') throw new UsageError('--session only goes with validate.');
     if (command === 'list') return list(projectRoot);
-    if (command === 'map') return map(projectRoot);
+    if (command === 'map') return map(projectRoot, options);
     if (command === 'on') return on(projectRoot);
     if (command === 'validate') return validate(projectRoot, options);
     if (command === 'coverage') return coverage(projectRoot);

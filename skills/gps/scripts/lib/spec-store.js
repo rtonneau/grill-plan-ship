@@ -9,7 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const { parseSpec, parseDelta } = require('./spec');
-const { trackedFiles, commitFilesSince } = require('./git');
+const { trackedFiles, commitFilesSince, commitsSince } = require('./git');
 const { listTickets } = require('./ticket-queue');
 
 const MAX_TRACE_FILE_BYTES = 1024 * 1024;
@@ -17,6 +17,7 @@ const CHURN_DAYS = 180;
 
 const specsDir = (projectRoot) => path.join(projectRoot, '.work', 'specs');
 const livingSpecPath = (projectRoot, capability) => path.join(specsDir(projectRoot), capability, 'spec.md');
+const mapPath = (projectRoot) => path.join(specsDir(projectRoot), 'MAP.md');
 const isSpecMode = (projectRoot) => fs.existsSync(specsDir(projectRoot));
 
 // [{ capability, file, text, spec }] sorted by capability.
@@ -170,7 +171,22 @@ function openIdeaNames(projectRoot) {
   }).map((name) => name.slice(0, -3));
 }
 
+// The saved map's stamp: { date, commits } with commits the number of commits since the
+// map's commit, the map's own commit apart (null when that commit is unknown here); null without a readable map.
+function readMapStamp(projectRoot) {
+  let text;
+  try {
+    text = fs.readFileSync(mapPath(projectRoot), 'utf-8');
+  } catch {
+    return null;
+  }
+  const date = text.match(/^Date: (\S+)\s*$/m);
+  const sha = text.match(/^Commit: ([0-9a-f]{7,40})\s*$/m);
+  return date ? { date: date[1], commits: sha ? commitsSince(projectRoot, sha[1], '.work/specs/MAP.md') : null } : null;
+}
+
 module.exports = {
+  mapPath, readMapStamp,
   isTestFile, areaSignals, pendingSeedSlugs, openIdeaNames,
   specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, sessionDeltaPaths, readSessionDeltas, deltaScenarios, traceKey, tracedKeys, deltaCoverage,
 };
