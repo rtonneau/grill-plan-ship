@@ -3,7 +3,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const h = require('../helpers');
-const { tracedKeys, deltaCoverage, isSpecMode, readLivingSpecs } = require('../../skills/gps/scripts/lib/spec-store');
+const { isTestFile, tracedKeys, deltaCoverage, isSpecMode, readLivingSpecs } = require('../../skills/gps/scripts/lib/spec-store');
 
 const root = h.gitProject('gps-spec-store-');
 assert.strictEqual(isSpecMode(root), false);
@@ -35,5 +35,7 @@ assert.deepStrictEqual(deltaCoverage(h.tempProject()), { deltas: [], uncovered: 
   const named = Object.fromEntries(deltas[0].scenarios.map((s) => [s.name, s.tickets.map((x) => x.num)]));
   assert.deepStrictEqual(named, { Valid: [], 'Valid login': ['02'], Lockout: ['01'], Logged: ['02'] });
 }
+
+assert.deepStrictEqual(['tests/a.js', 'a/test/b.js', 'x/__tests__/y.js', 'a.test.js', 'a.spec.ts', 'a_test.go', 'src/latest/a.js', 'contest.js'].map(isTestFile), [true, true, true, true, true, true, false, false]);
 
 console.log('spec-store.test.js: all assertions passed');

@@ -10,14 +10,16 @@ const CLAUDE_MODELS = Object.freeze({ fast: 'haiku', medium: 'sonnet', heavy: 'o
 // has a plugin agent definition (agents/<agent>.md) that adds only enforced tool
 // limits; the brief stays in the prompt so both hosts read the same role text
 // (decision 0019). ticket: the role works on one ticket; base: it reviews from a SHA;
-// noSession: it runs before any session exists (scout).
+// noSession: it runs before any session exists and takes an --area; noDirection: the
+// Direction line when none is given.
 const PLUGIN_NAME = 'grill-plan-ship';
 const ROLES = Object.freeze({
   implementer: Object.freeze({ agent: 'gps-implementer', readOnly: false, ticket: true, task: 'ticket' }),
   reviewer: Object.freeze({ agent: 'gps-reviewer', readOnly: true, ticket: true, base: true, task: 'review' }),
   'branch-reviewer': Object.freeze({ agent: 'gps-branch-reviewer', readOnly: true, base: true, task: 'branch_review' }),
   'plan-checker': Object.freeze({ agent: 'gps-plan-checker', readOnly: true, task: 'plan_check' }),
-  scout: Object.freeze({ agent: 'gps-scout', readOnly: true, noSession: true, task: 'scout' }),
+  scout: Object.freeze({ agent: 'gps-scout', readOnly: true, noSession: true, task: 'scout', noDirection: 'none given: report the strongest improvements you find' }),
+  'spec-mapper': Object.freeze({ agent: 'gps-spec-mapper', readOnly: true, noSession: true, task: 'spec_map', noDirection: 'none given: map every capability you find' }),
 });
 
 function claudeAgentType(role) {

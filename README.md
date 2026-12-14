@@ -125,13 +125,13 @@ The agent states the size it chose: say so if you disagree. Once the direction i
 
 ## Spec-driven development
 
-Opt-in. `/gps spec on` creates `.work/specs/`; `/gps spec baseline [area]` describes existing code as capabilities (requirements with WHEN/THEN scenarios, OpenSpec syntax, no code change).
+Opt-in. `/gps spec on` creates `.work/specs/`; `/gps spec map [direction]` ranks the areas of existing code by whether they deserve a living spec and saves a dated `.work/specs/MAP.md`; `/gps spec baseline [area]` describes existing code as capabilities (requirements with WHEN/THEN scenarios, OpenSpec syntax, no code change).
 
 - **Grill:** drafts the session's spec delta with the design (Standard and High-risk; Small only when a requirement changes).
 - **Plan and ship:** ticket criteria name each delta scenario they cover in backticks, exactly: `<capability>/<scenario>`; tests may carry `scenario: <capability>/<scenario>`.
 - **Finish:** refuses while a delta scenario is named by no ticket, then merges the delta into the living specs. `/gps status` shows the delta.
 
-OpenSpec mapping: resume = proposal, Architecture = design, tickets = tasks, finish + INDEX = archive. No OpenSpec CLI is needed; copying `.work/specs/` to `openspec/specs/` works. See [decision 0023](docs/decisions/0023-living-specs-in-work-dir.md).
+OpenSpec mapping: resume = proposal, Architecture = design, tickets = tasks, finish + INDEX = archive. No OpenSpec CLI is needed; copying `.work/specs/` to `openspec/specs/` works. See [decision 0023](docs/decisions/0023-living-specs-in-work-dir.md) and [decision 0024](docs/decisions/0024-spec-map-is-saved-and-dated.md).
 
 ## Idea backlog
 
@@ -167,7 +167,7 @@ The `idea` skill keeps a backlog of future work apart from gps sessions. An Idea
 
 **Shared roles.** Both hosts receive the same implementer and reviewer instructions from Markdown templates. By default (`review.ticket: risk`), independent review runs for delegated tickets that change security, migrations or a public API, or whose automated check was not seen passing; `strict` adds persisted state, delivery and interacting changes across components. Other delegated work gets parent review. See [decision 0021](docs/decisions/0021-review-policy.md). A fresh reviewer inspects the actual stable diff and reports findings with severity, file/line and verification gaps; it never edits or completes the ticket. Only the parent accepts, commits and changes session state. With unavailable spawning, the parent reviews inline and records the limitation, unless delegation or independent review was explicitly required. See [decision 0016](docs/decisions/0016-shared-behavioral-roles.md).
 
-**Other roles.** Three more read-only children use the same mechanism. The plan checker critiques drafted tickets against the grill for High-risk work or plans of 4+ tickets. The branch reviewer runs only with `/gps finish --review` and reviews the whole branch before the PR. Scout explorers each take one area when `/gps scout` faces a codebase too large for one context.
+**Other roles.** Three more read-only children use the same mechanism. The plan checker critiques drafted tickets against the grill for High-risk work or plans of 4+ tickets. The branch reviewer runs only with `/gps finish --review` and reviews the whole branch before the PR. Scout explorers each take one area when `/gps scout` faces a codebase too large for one context; spec-mapper explorers do the same for `/gps spec map`.
 
 **Agent definitions.** On Claude Code every role runs as a plugin agent (`agents/gps-<role>.md`, invoked as `grill-plan-ship:gps-<role>`). The agent file adds only tool limits: no Agent tool for any role, and no Edit, Write or NotebookEdit for the read-only roles. Bash stays available for git, so a write through the shell is forbidden only by the brief. Codex runs the same briefs without definitions. If the plugin isn't loaded, gps falls back to `general-purpose` with the same brief and tells you so. See [decision 0019](docs/decisions/0019-role-agent-definitions.md).
 

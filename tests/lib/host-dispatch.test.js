@@ -12,6 +12,8 @@ assert.strictEqual(buildDispatch('claude', { ...brief, model: 'heavy' }).call.mo
 const claudeInherit = buildDispatch('claude', { ...brief, model: 'inherit', effort: 'inherit' }).call;
 assert.ok(!('model' in claudeInherit) && !('effort' in claudeInherit));
 
+assert.strictEqual(buildDispatch('claude', { ...brief, role: 'spec-mapper' }).call.subagent_type, 'grill-plan-ship:gps-spec-mapper');
+
 // Codex without a pin: no model ID is invented; the parent resolves the tier against the live tool.
 let codex = buildDispatch('codex', brief);
 assert.deepStrictEqual(codex.call, { task_name: 'gps_ticket_01', message: 'complete brief', fork_turns: 'none', reasoning_effort: 'high' });

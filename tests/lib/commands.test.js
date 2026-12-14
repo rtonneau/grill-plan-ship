@@ -23,6 +23,8 @@ for (const [name, spec] of Object.entries(COMMANDS)) {
   if (spec.sendable) assert.ok(spec.args.every((a) => a.kind !== 'path'), `${name} takes no path`);
 }
 
+assert.deepStrictEqual(COMMANDS.spec.args[0].values, ['on', 'map', 'baseline']);
+
 assert.strictEqual(commandSpec('ship'), COMMANDS.ship);
 assert.strictEqual(commandSpec('bogus'), null);
 assert.strictEqual(commandSpec('toString'), null, 'inherited names are not commands');
