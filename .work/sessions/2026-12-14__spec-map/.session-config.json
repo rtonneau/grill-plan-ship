@@ -134,10 +134,34 @@
         "ticket": "03-spec-mapper-role",
         "commit": "cb15de2"
       }
+    },
+    {
+      "at": "2026-12-14T14:42:14.411Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/04-references-and-docs.md",
+        "03-implement/04-references-and-docs/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-references-and-docs"
+      }
+    },
+    {
+      "at": "2026-12-14T14:46:29.515Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/04-references-and-docs/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-references-and-docs",
+        "commit": "3f4b06a"
+      }
     }
   ],
   "start_commit": "d42ae785a86b229fb71dbbd50740651668dae16a",
-  "current_phase": "ship",
+  "current_phase": "finish-pending",
   "git": {
     "branch": "feat/spec-map",
     "base_branch": "main",
