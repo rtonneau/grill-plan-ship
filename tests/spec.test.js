@@ -165,4 +165,46 @@ const payload = (root, text) => {
   h.assertFails(h.run(root, 'spec.js', ['amend', 'auth', '--from', file]), 1, /already finished/);
 }
 
+// map: signals only, no writes, works with spec mode off and no seeds/Ideas.
+{
+  const root = h.gitProject('gps-spec-map-');
+  write(root, 'src/a/x.js', 'x\n');
+  write(root, 'src/a/x.test.js', 'x\n');
+  write(root, 'top.js', 'x\n');
+  write(root, '.work/idea/open.md', '---\nstatus: open\n---\n');
+  write(root, '.work/idea/done.md', '---\nstatus: dropped\n---\n');
+  write(root, '.work/idea/global/g.md', '---\nstatus: open\n---\n');
+  write(root, '.work/sessions/.pending-seeds.json', '{"s-one":{},"s-two":{}}');
+  h.git(root, 'add', '.');
+  h.git(root, 'commit', '-q', '-m', 'files');
+  const before = h.git(root, 'status', '--porcelain');
+  const data = h.json(root, 'spec.js', ['map']);
+  assert.deepStrictEqual(data.capabilities, []);
+  const byDir = Object.fromEntries(data.areas.map((a) => [a.dir, a]));
+  assert.deepStrictEqual(Object.keys(byDir).sort(), ['.', 'src/a']);
+  assert.deepStrictEqual(byDir['src/a'], { dir: 'src/a', files: 2, testFiles: 1, commits: 1 });
+  assert.ok(byDir['.'].files >= 1, 'root files count under .');
+  assert.deepStrictEqual(data.seeds, ['s-one', 's-two']);
+  assert.deepStrictEqual(data.ideas, ['open']);
+  assert.match(h.ok(root, 'spec.js', ['map']).out, /Next: explore/);
+
+  write(root, '.work/specs/auth/spec.md', SPEC('Auth'));
+  const withSpec = h.json(root, 'spec.js', ['map']);
+  assert.strictEqual(withSpec.capabilities[0].capability, 'auth');
+  assert.strictEqual(withSpec.capabilities[0].requirements, 1);
+  assert.strictEqual(withSpec.capabilities[0].purpose, 'Let people sign in.');
+  fs.rmSync(path.join(root, '.work', 'specs'), { recursive: true });
+  assert.strictEqual(h.git(root, 'status', '--porcelain'), before, 'map writes nothing');
+
+  // a seeds file that is not an object is left untouched; no seeds, no Ideas: empty lists.
+  write(root, '.work/sessions/.pending-seeds.json', '[1]');
+  assert.deepStrictEqual(h.json(root, 'spec.js', ['map']).seeds, []);
+  assert.strictEqual(fs.readFileSync(path.join(root, '.work/sessions/.pending-seeds.json'), 'utf-8'), '[1]');
+  const bare = h.json(h.gitProject('gps-spec-map-bare-'), 'spec.js', ['map']);
+  assert.deepStrictEqual([bare.seeds, bare.ideas, bare.capabilities], [[], [], []]);
+
+  h.assertFails(h.run(root, 'spec.js', ['map', 'extra']), 2, /takes no argument/);
+  h.assertFails(h.run(root, 'spec.js', ['map', '--session']), 2, /--session only goes with validate/);
+}
+
 console.log('spec.test.js: all assertions passed');

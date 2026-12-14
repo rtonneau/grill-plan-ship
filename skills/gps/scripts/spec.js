@@ -6,6 +6,7 @@
  * spec.js validate [--session] [--json]         check the living specs (and the session's delta)
  * spec.js coverage [--json]                     which tickets name each delta scenario
  * spec.js baseline --from <payload> [--json]    write and commit the first living specs of an existing area
+ * spec.js map [--json]                         signals for mapping an existing area (writes nothing): capabilities, directories, seeds, Ideas
  * spec.js amend <capability> --from <file>      replace (or add) the session's delta for a capability
  *
  * /gps spec. A baseline payload holds one block per capability:
@@ -28,7 +29,7 @@ const { resolveSession } = require('./lib/session-store');
 const { resolveWriteTarget } = require('./lib/write-target');
 const { recordEvent, sessionPath } = require('./lib/history');
 const {
-  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, readSessionDeltas, traceKey, tracedKeys, deltaCoverage,
+  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, readSessionDeltas, traceKey, tracedKeys, deltaCoverage, areaSignals, pendingSeedSlugs, openIdeaNames,
 } = require('./lib/spec-store');
 
 const MARKER_RE = /^--- spec: (.+?) ---\s*$/;
@@ -56,6 +57,21 @@ function list(projectRoot) {
   }
   if (capabilities.length === 0) lines.push('Next: /gps spec baseline (describe the area already built), or /gps start <feature-name>.');
   return { text: lines.join('\n'), data: { enabled: true, capabilities } };
+}
+
+// Read-only signals for mapping an existing area: the agent explores, then writes the map.
+function map(projectRoot) {
+  const capabilities = readLivingSpecs(projectRoot).map(({ capability, spec }) => ({
+    capability, purpose: spec.purpose, requirements: spec.requirements.length,
+  }));
+  const data = { capabilities, areas: areaSignals(projectRoot), seeds: pendingSeedSlugs(projectRoot), ideas: openIdeaNames(projectRoot) };
+  const lines = [`Capabilities (${capabilities.length})`, ...capabilities.map((c) => `- ${c.capability}: ${c.requirements} requirements${c.purpose ? ` - ${c.purpose}` : ''}`)];
+  lines.push(`Directories (${data.areas.length}): files, test files, commits in the last 180 days`);
+  lines.push(...data.areas.map((a) => `- ${a.dir}: ${a.files} files, ${a.testFiles} tests, ${a.commits} commits`));
+  lines.push(`Pending seeds (${data.seeds.length})`, ...data.seeds.map((s) => `- ${s}`));
+  lines.push(`Open Ideas (${data.ideas.length})`, ...data.ideas.map((i) => `- ${i}`));
+  lines.push('Next: explore the directories, then run spec.js map --from <entries.json>.');
+  return { text: lines.join('\n'), data };
 }
 
 function on(projectRoot) {
@@ -196,7 +212,7 @@ function amend(projectRoot, capability, { from }) {
 }
 
 main({
-  usage: 'spec.js [list|on|validate [--session]|coverage|baseline --from <payload>|amend <capability> --from <file>] [--json]',
+  usage: 'spec.js [list|on|validate [--session]|coverage|map|baseline --from <payload>|amend <capability> --from <file>] [--json]',
   positionals: { min: 0, max: 2 },
   options: { from: 'string', session: 'boolean' },
   run({ positionals, options, projectRoot }) {
@@ -205,6 +221,7 @@ main({
     if (positionals.length > 1 && command !== 'amend') throw new UsageError(`${command} takes no argument.`);
     if (options.session && command !== 'validate') throw new UsageError('--session only goes with validate.');
     if (command === 'list') return list(projectRoot);
+    if (command === 'map') return map(projectRoot);
     if (command === 'on') return on(projectRoot);
     if (command === 'validate') return validate(projectRoot, options);
     if (command === 'coverage') return coverage(projectRoot);

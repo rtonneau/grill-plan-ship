@@ -341,6 +341,13 @@ function trackedFiles(projectRoot) {
   return nulList(tryGit(projectRoot, ['ls-files', '-z']));
 }
 
+// The files each commit of the last `days` days touched, relative to projectRoot:
+// [[file, ...], ...], newest commit first (empty outside a repository).
+function commitFilesSince(projectRoot, days) {
+  const out = tryGit(projectRoot, ['-c', 'core.quotepath=off', 'log', `--since=${days}.days`, '--name-only', '--relative', '--format=%x00']);
+  return out ? out.split('\0').slice(1).map(lines) : [];
+}
+
 // True when `relPath` has changes git would commit: modified, staged or
 // untracked (ignored files never count).
 function pathHasChanges(projectRoot, relPath) {
@@ -762,6 +769,7 @@ module.exports = {
   switchBranch,
   isTracked,
   trackedFiles,
+  commitFilesSince,
   pathHasChanges,
   isIgnored,
   commitRemainingChanges,

@@ -9,7 +9,7 @@ const {
   readRecentCommits, readGitStatus, commitFiles, restoreFromHead, commitExists, describeCommit,
   commitWorkDir, commitRemainingChanges, describeWorkCommit, branchesHolding, isIgnored, GPS_WORK_PATHS,
   failureReason, commitMessages, defaultBranch, isCleanTree, tagExists, createTag, headCommit, pushWithTags, remoteHasTag, remoteBranchAt, headSha, fetchBehind,
-  safeGitArgs, gitPrivatePath, pushBranch, changedTrackedFiles,
+  commitFilesSince, safeGitArgs, gitPrivatePath, pushBranch, changedTrackedFiles,
 } = require('../../skills/gps/scripts/lib/git');
 
 const readGitStatusSummary = (root, dir) => readGitStatus(root, dir).session;
@@ -707,5 +707,21 @@ const dubious = failureReason({
 });
 assert.ok(/another user/.test(dubious) && /outside the sandbox/.test(dubious));
 assert.ok(!/safe\.directory C:/.test(dubious), 'the misleading suggestion is not echoed');
+
+// commitFilesSince: one file list per commit, paths relative to the project; empty outside a repository.
+{
+  const root = gitProject('gps-git-since-');
+  fs.writeFileSync(path.join(root, 'a.js'), '1');
+  fs.mkdirSync(path.join(root, 'd'));
+  fs.writeFileSync(path.join(root, 'd', 'b.js'), '1');
+  fixtureGit(root, 'add', '.');
+  fixtureGit(root, 'commit', '-q', '-m', 'one');
+  fs.writeFileSync(path.join(root, 'a.js'), '2');
+  fixtureGit(root, 'commit', '-q', '-am', 'two');
+  const found = commitFilesSince(root, 180);
+  assert.deepStrictEqual(found.map((f) => f.slice().sort()), [['a.js'], ['a.js', 'd/b.js'], ['app.js']]);
+  assert.deepStrictEqual(commitFilesSince(fs.mkdtempSync(path.join(os.tmpdir(), 'gps-git-since-none-')), 180), []);
+  fs.rmSync(root, { recursive: true, force: true });
+}
 
 console.log('git.test.js: all assertions passed');

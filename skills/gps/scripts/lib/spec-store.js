@@ -9,10 +9,11 @@
 const fs = require('fs');
 const path = require('path');
 const { parseSpec, parseDelta } = require('./spec');
-const { trackedFiles } = require('./git');
+const { trackedFiles, commitFilesSince } = require('./git');
 const { listTickets } = require('./ticket-queue');
 
 const MAX_TRACE_FILE_BYTES = 1024 * 1024;
+const CHURN_DAYS = 180;
 
 const specsDir = (projectRoot) => path.join(projectRoot, '.work', 'specs');
 const livingSpecPath = (projectRoot, capability) => path.join(specsDir(projectRoot), capability, 'spec.md');
@@ -116,6 +117,60 @@ function deltaCoverage(sessionDir) {
   return { deltas, uncovered };
 }
 
+const isTestFile = (rel) => /(^|\/)(tests?|__tests__)\//.test(rel) || /\.(test|spec)\.[^/]*$|_test\.[^/]*$/.test(rel);
+
+// The directory a file counts under: its first two segments ('.' at the root).
+const areaOf = (rel) => {
+  const dirs = rel.split('/').slice(0, -1);
+  return dirs.length === 0 ? '.' : dirs.slice(0, 2).join('/');
+};
+
+// Per directory holding tracked files (outside .work/): { dir, files, testFiles, commits },
+// commits being those of the last 180 days that touched it. Sorted by dir.
+function areaSignals(projectRoot) {
+  const areas = new Map();
+  for (const rel of trackedFiles(projectRoot)) {
+    if (rel.startsWith('.work/')) continue;
+    const dir = areaOf(rel);
+    if (!areas.has(dir)) areas.set(dir, { dir, files: 0, testFiles: 0, commits: 0 });
+    const a = areas.get(dir);
+    a.files++;
+    if (isTestFile(rel)) a.testFiles++;
+  }
+  for (const files of commitFilesSince(projectRoot, CHURN_DAYS)) {
+    for (const dir of new Set(files.map(areaOf))) if (areas.has(dir)) areas.get(dir).commits++;
+  }
+  return [...areas.values()].sort((a, b) => (a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0));
+}
+
+// Slugs of the scouted seeds not started yet (.work/sessions/.pending-seeds.json).
+// Read-only on purpose: seeds-store moves a corrupt file aside, this never writes.
+function pendingSeedSlugs(projectRoot) {
+  try {
+    const seeds = JSON.parse(fs.readFileSync(path.join(projectRoot, '.work', 'sessions', '.pending-seeds.json'), 'utf-8'));
+    return seeds && typeof seeds === 'object' && !Array.isArray(seeds) ? Object.keys(seeds) : [];
+  } catch {
+    return [];
+  }
+}
+
+// Names (file name without .md) of the Ideas in .work/idea/ whose status is neither promoted nor dropped.
+function openIdeaNames(projectRoot) {
+  const dir = path.join(projectRoot, '.work', 'idea');
+  let names;
+  try {
+    names = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.md')).map((e) => e.name).sort();
+  } catch {
+    return [];
+  }
+  return names.filter((name) => {
+    const front = fs.readFileSync(path.join(dir, name), 'utf-8').match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    const status = front && front[1].match(/^status:\s*(\S+)/m);
+    return !status || !['promoted', 'dropped'].includes(status[1]);
+  }).map((name) => name.slice(0, -3));
+}
+
 module.exports = {
+  isTestFile, areaSignals, pendingSeedSlugs, openIdeaNames,
   specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, sessionDeltaPaths, readSessionDeltas, deltaScenarios, traceKey, tracedKeys, deltaCoverage,
 };
