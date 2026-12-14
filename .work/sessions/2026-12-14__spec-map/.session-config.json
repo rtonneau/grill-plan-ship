@@ -110,6 +110,30 @@
         "ticket": "02-map-save",
         "commit": "30f8fbf"
       }
+    },
+    {
+      "at": "2026-12-14T14:35:15.740Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-spec-mapper-role.md",
+        "03-implement/03-spec-mapper-role/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-spec-mapper-role"
+      }
+    },
+    {
+      "at": "2026-12-14T14:42:11.279Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/03-spec-mapper-role/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-spec-mapper-role",
+        "commit": "cb15de2"
+      }
     }
   ],
   "start_commit": "d42ae785a86b229fb71dbbd50740651668dae16a",
