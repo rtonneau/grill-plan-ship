@@ -102,6 +102,10 @@ _Avoid_: test case, example
 Living specs drafted from existing code by `/gps spec baseline`, approved once from a summary and committed outside any session.
 _Avoid_: spec bootstrap, reverse spec
 
+**Spec map**:
+The ranked list of Capabilities a project could have living specs for, built by `/gps spec map` with each one's status (`specced`, `partial` or `unspecced`) and the command to run next. Saved as `.work/specs/MAP.md` with the date and commit it was computed at; a new run replaces it.
+_Avoid_: spec inventory, coverage map (coverage is tickets naming delta scenarios)
+
 **Scenario trace**:
 A test's reference to the Scenario it checks, written `scenario: <capability>/<scenario name>` in a comment or the test title. Optional; `/gps spec` reports traced and untraced scenarios and nothing blocks on it.
 _Avoid_: test link, coverage tag

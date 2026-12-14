@@ -1,0 +1,75 @@
+{
+  "session_id": "2026-12-14__spec-map",
+  "feature_name": "spec-map",
+  "scratch_dir": ".scratch/tests/2026-12-14__spec-map",
+  "created_at": "2026-12-14T13:55:55.241Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2026-12-14T13:55:55.241Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-14T14:11:26.396Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-14T14:11:26.512Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2026-12-14T14:16:55.820Z",
+      "event": "auto_started",
+      "phase": "plan",
+      "detail": {
+        "target": "finish",
+        "steps": "write:plan → ship → finish",
+        "shipMode": "delegate"
+      }
+    },
+    {
+      "at": "2026-12-14T14:16:58.665Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "feat/spec-map",
+        "base": "main"
+      }
+    },
+    {
+      "at": "2026-12-14T14:16:58.708Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-map-signals.md",
+        "02-plan/tickets/02-map-save.md",
+        "02-plan/tickets/03-spec-mapper-role.md",
+        "02-plan/tickets/04-references-and-docs.md"
+      ],
+      "detail": {
+        "tickets": 4
+      }
+    }
+  ],
+  "start_commit": "d42ae785a86b229fb71dbbd50740651668dae16a",
+  "current_phase": "ship",
+  "git": {
+    "branch": "feat/spec-map",
+    "base_branch": "main",
+    "branch_created_at": "2026-12-14T14:16:58.665Z",
+    "pr_url": null
+  }
+}
