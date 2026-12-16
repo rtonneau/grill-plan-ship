@@ -1,0 +1,55 @@
+# Configuration and releases
+
+[← README](../README.md)
+
+You don't need any of this to start: the defaults work.
+
+## Settings
+
+Settings live in `.work/gps-config.json`; `/gps config` shows them, read-only:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `changelog.enabled` | `true` | `false` skips the changelog step of `/gps finish` |
+| `changelog.path` | `CHANGELOG.md` | where `/gps release` writes the release section (the sessions' fragments wait in `.work/changelog/` until then) |
+| `release.versionFiles` | detected at the first release, then saved | the files that hold the version (e.g. `package.json`) |
+| `release.postBump` | none | shell commands run in order from the project root after the version files are written (e.g. `cargo update --workspace`); the tracked files they change join the release commit, untracked ones only warn. They run only when the list equals `release.postBumpApproved`: an unapproved or changed list makes `/gps release` ask, then `release.js --version X --approve-post-bump` records it. A failing command undoes the cut. See [decision 0017](decisions/0017-release-post-bump-commands.md) |
+| `release.githubRelease` | `minor+` | GitHub Release at the push: `none`, `minor+` (minor and major) or `all` |
+| `scratch.cleanupOnFinish` | `build-artifacts` | what `/gps finish` removes from `.scratch/tests/<session-id>/`: `none`, `build-artifacts` (build trees only, whole; evidence files stay) or `all` (the whole dir) |
+| `scratch.extraDirs` | `[]` | extra plain directory names to treat as build trees (e.g. `out`, `cache`); no `/`, `\`, `.` or `..` |
+| `ship.autoFinish` | `true` | a full `/gps ship` runs `/gps finish` as a chained finish once every ticket is done; `false` only suggests it |
+| `review.ticket` | `risk` | independent review of a delegated ticket: `risk` (security, migrations, public API, or no automated check seen passing), `strict` (also persisted state, delivery, interacting components) or `off` |
+| `review.plan` | `auto` | plan check before saving: `auto` (High-risk work, or 4+ tickets), `always` or `off` |
+| `review.branch` | `typed` | branch review at finish: `typed` (only with `--review`), `risk` (also High-risk work) or `always`. See [decision 0021](decisions/0021-review-policy.md) |
+
+Added GitHub after `/gps init`? Run `/gps config --rescan`.
+
+## Changelog and releases
+
+`/gps finish` first writes the session's changelog entry to its own file, `.work/changelog/<session-id>.md`: front matter (`bump`, `floor`, and a `reason` when the bump is above the floor) and bullets. Claude drafts user-facing bullets from the session's commits and picks the bump (`patch`, `minor` or `major`); `changelog-apply.js` writes the fragment. It never edits `CHANGELOG.md` and makes no commit of its own: the `chore(gps): finish …` record commit carries the fragment, so the pull request shows it. The bump can't go below the floor the commit types imply, and going higher needs a reason, which INDEX.md records. No version number is touched, and no two sessions write the same file, so parallel sessions never conflict. If `.work/` is git-ignored, the fragment stays on your machine and `changelog-prepare.js` warns.
+
+`/gps release` is the step you choose to run, from the base branch with a clean tree, and never under `/gps auto`. Before cutting, it fetches the base branch from `origin` and refuses when yours is behind (run `git pull`). It reads the fragments and any hand-written `## Unreleased` bullets, suggests the next version (the highest bump among them) and asks you to confirm or type another. With `--version`, it renders the hand-written bullets first, then the fragments by filename, into `## X.Y.Z (date)`, writes the version into the version files, and commits the CHANGELOG, the version files and the fragment deletions as one `chore(release): X.Y.Z` commit, then tags `vX.Y.Z`. The fragments are deleted only after that commit succeeds, and an invalid one (bad front matter, unknown level, unparsable body) is refused with its file name. With `--publish` (optionally with `--version X.Y.Z`), you preapprove the version and the push: one call cuts the suggested (or given) version, pushes and creates the GitHub Release by policy without asking, and running it again after a failed push resumes at the push. Otherwise a second question, "Push and publish?", pushes the commit and tag together and creates the GitHub Release; on no, the commands are printed. The reasoning is in [decisions/0003-changelog-unreleased-then-release.md](decisions/0003-changelog-unreleased-then-release.md).
+
+## Scratch dirs
+
+Run artifacts go to `.scratch/tests/<session-id>/`. The built-in build-tree names are `build`, `build-*`, `build_*`, `node_modules`, `CMakeFiles`, `__pycache__`, `.venv`, `venv`, `target`, `dist`, `obj`, `.gradle` and `.cache`, plus any dir holding a `CMakeCache.txt` and any name in `scratch.extraDirs`. `/gps finish` applies `scratch.cleanupOnFinish` (default `build-artifacts`) and prints a `🧹 Scratch:` line; a removal that fails prints a `⚠️` warning with the path left behind and does not fail the finish. Keep any log or output a ticket cites outside build trees (the dispatched agent copies it to `evidence/`). `/gps clean` removes a session's scratch dir with the session, and lists orphan scratch dirs (no session dir) with their sizes, deleting them only on your yes. Reasoning: [decisions/0008-scratch-cleanup-on-finish.md](decisions/0008-scratch-cleanup-on-finish.md).
+
+## Jev (optional)
+
+Jev judges each ticket's model and effort hints. gps works without it. To turn it on, set your TypeSafe key in the shell that starts the agent:
+
+```powershell
+$env:TYPESAFE_API_KEY = '<your-key>'      # Windows PowerShell
+```
+
+```bash
+export TYPESAFE_API_KEY=<your-key>        # macOS, Linux, Git Bash
+```
+
+Then, in the agent:
+
+```
+/gps config --enable-jev   # your explicit consent to send drafted tickets to TypeSafe
+```
+
+What it sends and how to turn it off: [Jev in SECURITY.md](SECURITY.md#jev).
