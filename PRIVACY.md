@@ -35,7 +35,7 @@ Only on GitHub projects (an `origin` on github.com with `gh` logged in):
 - `gh release view` and `gh release create` at `/gps release --push`, when `release.githubRelease` allows a GitHub Release;
 - `gh auth status`, to detect whether the project uses GitHub.
 
-These run with your own git and gh credentials, which gps never reads. The [README](README.md#what-gps-runs-writes-and-sends) lists every command and when it runs.
+These run with your own git and gh credentials, which gps never reads. [docs/SECURITY.md](docs/SECURITY.md) lists every command and when it runs.
 
 When Jev is enabled and `TYPESAFE_API_KEY` is present, planning sends drafted ticket names and complete bodies, plus model/effort classification instructions, to TypeSafe at `https://api.typesafe.ai/v1/systemone`. The key authenticates the request. This code does not upload arbitrary repository files, but ticket bodies can contain project details or code included during drafting. This policy makes no guarantees about TypeSafe's retention or training practices.
 

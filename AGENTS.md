@@ -1,6 +1,6 @@
 # grill-plan-ship
 
-Shared workflow plugin for Claude Code and Codex. User docs: `README.md`. Design and audit: `docs/ARCHITECTURE.md`. Host evidence: `docs/COMPATIBILITY.md`.
+Shared workflow plugin for Claude Code and Codex. User docs: `README.md` (first contact and quick start only, about 100 lines) and the topic pages it links in `docs/`; details go in those pages. Design and audit: `docs/ARCHITECTURE.md`. Host evidence: `docs/COMPATIBILITY.md`.
 
 ## Principle
 
@@ -24,7 +24,7 @@ docs/STATUS-JSON.md       versioned contract of status.js --json and help.js --j
 tests/                    <script>.test.js per script, lib/<lib>.test.js per lib, e2e, adaptive-flow, github-flow, skill
 ```
 
-The icon and the README diagrams (`docs/gps-*.png`) are PNGs rendered from SVG sources on the `design-sources` branch; no SVG on main.
+The icon and the docs diagrams (`docs/gps-*.png`) are PNGs rendered from SVG sources on the `design-sources` branch; no SVG on main.
 
 Decisions worth knowing before changing behavior: 0001 effort hints stop at xhigh; 0002 gps commits only its own `.work/` paths; 0003 changelog fragments, version set only by `/gps release`; 0004 Claude hints stay family-level; 0011 a full ship chains a finish that asks nothing; 0012 session state files are committed, only `.scratch/` is ignored; 0013 the size of the work sets the process; 0014 the parent commits and the host resolves models; 0016 shared implementer/reviewer briefs, the parent accepts; 0017 parallel sessions run one per git worktree; 0018 status.js and help.js --json are a versioned contract (docs/STATUS-JSON.md); 0019 role agent definitions add only tool limits, a new role needs its ROLES entry, assets/role-<role>.md and agents/gps-<role>.md; 0020 headless ship is opt-in, auth is never configuration, and the child's reported credential is checked; 0021 independent review follows `review.*` settings with a narrower default (supersedes part of 0016); 0022 lean implementation rules live in the shared briefs, Acceptance Criteria win, bloat is a P3 scope finding; 0023 living specs live in `.work/specs` and `spec.js` merges them at finish (no OpenSpec CLI); 0024 the spec map is a committed, dated `MAP.md`, `partial` is a judgment, the spec mapper is independent of scout.
 
