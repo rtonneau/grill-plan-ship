@@ -83,10 +83,34 @@
         "ticket": "01-detail-pages",
         "commit": "cb72f82"
       }
+    },
+    {
+      "at": "2026-12-16T12:53:03.602Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-short-readme.md",
+        "03-implement/02-short-readme/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-short-readme"
+      }
+    },
+    {
+      "at": "2026-12-16T12:56:22.190Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/02-short-readme/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-short-readme",
+        "commit": "e774dd4"
+      }
     }
   ],
   "start_commit": "4a9d8d09912d604d1087e020aff3ac117384c5b4",
-  "current_phase": "ship",
+  "current_phase": "finish-pending",
   "git": {
     "branch": "docs/short-readme",
     "base_branch": "main",
