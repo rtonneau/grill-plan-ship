@@ -75,6 +75,30 @@
         "ticket": "01-send-at-start-and-finish",
         "commit": "f76f36f"
       }
+    },
+    {
+      "at": "2026-12-29T21:55:43.390Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-send-at-baseline-and-enable.md",
+        "03-implement/02-send-at-baseline-and-enable/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-send-at-baseline-and-enable"
+      }
+    },
+    {
+      "at": "2026-12-29T22:11:58.457Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-send-at-baseline-and-enable/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-send-at-baseline-and-enable",
+        "commit": "1915df7"
+      }
     }
   ],
   "start_commit": "aa9c3356378efe50dcbff12c3d46e02f78462ee2",
