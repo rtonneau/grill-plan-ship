@@ -14,7 +14,7 @@ The coding agent does the judgment work and decides routine implementation matte
 
 The agent states the size it chose: say so if you disagree. Once the direction is clear, `/gps auto` runs from wherever the session is to the end without stopping.
 
-The built-in grill is adapted from the `grilling` and `domain-modeling` skills of [mattpocock-skills](https://github.com/mattpocock/skills.git), and it also keeps a project glossary and ADRs; name another skill in your request to use it instead. The implementer's "smallest complete change" rules are adapted from [ponytail](https://github.com/DietrichGebert/ponytail) (MIT).
+The built-in grill is adapted from the `grilling` and `domain-modeling` skills of [mattpocock-skills](https://github.com/mattpocock/skills.git), and it also keeps a project glossary and ADRs; name another skill in your request to use it instead. With the AIDB link on, `/gps start` also tells the agent to look up past decisions with `aidb recall` before it asks. The implementer's "smallest complete change" rules are adapted from [ponytail](https://github.com/DietrichGebert/ponytail) (MIT).
 
 ## GitHub projects
 

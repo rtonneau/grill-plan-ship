@@ -29,6 +29,7 @@ allowed-tools:
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/ticket-start.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/write-apply.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/write-prepare.js *)
+  - Bash(aidb recall *)
 ---
 
 # grill-plan-ship
