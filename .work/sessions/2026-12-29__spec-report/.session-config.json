@@ -85,6 +85,30 @@
         "ticket": "01-trace-gaps",
         "commit": "9aee7d3"
       }
+    },
+    {
+      "at": "2026-12-29T09:18:40.091Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-report-data.md",
+        "03-implement/02-report-data/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-report-data"
+      }
+    },
+    {
+      "at": "2026-12-29T09:31:40.137Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-report-data/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-report-data",
+        "commit": "a228984"
+      }
     }
   ],
   "start_commit": "868ed3737bdd0dee87ef8fffe7886b26bf430967",
