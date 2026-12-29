@@ -39,9 +39,11 @@ function buildSpecsInput(projectRoot, session) {
 }
 
 // Sends the specs when the link and spec mode are on; a failure only warns.
+// False when it failed.
 function sendSpecs(projectRoot, warn, session) {
   const reason = recordSpecs(projectRoot, () => buildSpecsInput(projectRoot, session));
   if (reason) warn(`Specs not stored in AIDB: ${reason}. Run /gps config --enable-aidb to send them again.`);
+  return !reason;
 }
 
 module.exports = { buildSpecsInput, sendSpecs };

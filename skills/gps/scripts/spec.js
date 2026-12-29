@@ -26,7 +26,8 @@ const path = require('path');
 const { main, warn } = require('./lib/cli');
 const { GpsError, UsageError, isSlug, toLines, replaceFile, mdCell, localDate } = require('./lib/guard');
 const { parseSpec, parseDelta, validateSpec, validateDelta, renderSpec } = require('./lib/spec');
-const { commitFiles, headSha } = require('./lib/git');
+const { commitFiles, headSha, aidbEventFiles } = require('./lib/git');
+const { sendSpecs } = require('./lib/aidb-specs');
 const { resolveSession, sessionsDirOf } = require('./lib/session-store');
 const { buildStatusReport } = require('./lib/status');
 const { resolveWriteTarget } = require('./lib/write-target');
@@ -343,9 +344,11 @@ function baseline(projectRoot, { from }) {
     return path.relative(projectRoot, file).split(path.sep).join('/');
   });
   const names = specs.map((s) => s.capability);
-  const commit = commitFiles(projectRoot, files, `chore(gps): spec baseline ${names.join(' ')}`);
+  sendSpecs(projectRoot, warn);
+  const committed = [...files, ...aidbEventFiles(projectRoot)];
+  const commit = commitFiles(projectRoot, committed, `chore(gps): spec baseline ${names.join(' ')}`);
   if (!commit.ok) {
-    throw new GpsError(`Wrote ${files.join(', ')} but could not commit them: ${commit.reason}`, `Commit them by hand: ${commit.commands.join(' && ')}`);
+    throw new GpsError(`Wrote ${committed.join(', ')} but could not commit them: ${commit.reason}`, `Commit them by hand: ${commit.commands.join(' && ')}`);
   }
   return {
     text: `✅ Baseline committed (${commit.sha ? commit.sha.slice(0, 7) : 'no sha'}): ${names.join(', ')}.\nNext: /gps start <feature-name>`,

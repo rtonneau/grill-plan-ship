@@ -541,6 +541,20 @@ function linkedToAidb(projectRoot) {
   }
 }
 
+// [AIDB_EVENTS_PATH] when a commit may take it (the link on, the folder there;
+// the caller still leaves it out when git ignores it), else [].
+function aidbEventsPaths(projectRoot) {
+  return linkedToAidb(projectRoot) && fs.existsSync(path.join(projectRoot, AIDB_EVENTS_PATH))
+    ? [AIDB_EVENTS_PATH] : [];
+}
+
+// The uncommitted event files, for a commit made with commitFiles.
+function aidbEventFiles(projectRoot) {
+  const paths = aidbEventsPaths(projectRoot);
+  if (paths.length === 0 || ignoredPaths(projectRoot, paths).size > 0) return [];
+  return nulList(tryGit(projectRoot, ['ls-files', '--others', '--modified', '--exclude-standard', '-z', '--', ...paths]));
+}
+
 // Commits gps's record (GPS_WORK_PATHS: sessions, glossary, ADRs, project
 // config, changelog fragments) as its own commit; anything else that is staged stays staged, and
 // other skills' files in .work/ stay out. The session pointer (.current-session),
@@ -553,9 +567,7 @@ function commitWorkDir(projectRoot, message) {
   const none = (skipped) => ({ ok: true, sha: null, files: [], skipped });
   if (!isWorkTree(projectRoot)) return none('not a git repository');
   if (!fs.existsSync(path.join(projectRoot, '.work'))) return none(null);
-  const events = linkedToAidb(projectRoot) && fs.existsSync(path.join(projectRoot, AIDB_EVENTS_PATH))
-    ? [AIDB_EVENTS_PATH] : [];
-  const candidates = [...GPS_WORK_PATHS, ...events];
+  const candidates = [...GPS_WORK_PATHS, ...aidbEventsPaths(projectRoot)];
   const ignored = ignoredPaths(projectRoot, ['.work/', ...candidates]);
   if (ignored.has('.work/')) return none('.work/ is git-ignored');
   // git add fails on a path that is neither on disk nor tracked, and `add -A`
@@ -870,6 +882,7 @@ module.exports = {
   commitRemainingChanges,
   GPS_WORK_PATHS,
   AIDB_EVENTS_PATH,
+  aidbEventFiles,
   commitWorkDir,
   describeWorkCommit,
   commitFiles,

@@ -136,6 +136,43 @@ const payload = (root, text) => {
   h.assertFails(h.run(root, 'spec.js', ['bogus']), 2, /Unknown spec command/);
 }
 
+// baseline with the AIDB link: the specs are sent without a session and AIDB's
+// event files go into the baseline commit; a failed send or the link off changes nothing else.
+{
+  const project = (enabled) => {
+    const root = h.gitProject('gps-spec-base-aidb-');
+    write(root, '.gitignore', '.scratch/\n*.log\n');
+    write(root, '.work/gps-config.json', `${JSON.stringify({ aidb: { enabled } })}\n`);
+    h.git(root, 'add', '.gitignore', '.work/gps-config.json');
+    h.git(root, 'commit', '-q', '-m', 'config');
+    return root;
+  };
+  const run = (root, extra = {}) => h.ok(root, 'spec.js', ['baseline', '--from', payload(root, `--- spec: auth ---\n${SPEC('Auth')}`)], {
+    GPS_AIDB_BIN: path.join(__dirname, 'fixtures', 'aidb-stub.js'), AIDB_STUB_LOG: path.join(root, 'aidb.log'), AIDB_STUB_EVENTS: '1', ...extra,
+  });
+  const committed = (root) => h.git(root, 'show', '--name-only', '--format=', 'HEAD').split('\n').filter(Boolean);
+
+  const linked = project(true);
+  run(linked);
+  const call = JSON.parse(fs.readFileSync(path.join(linked, 'aidb.log'), 'utf-8'));
+  assert.deepStrictEqual(call.args, ['gps', 'record-specs']);
+  assert.ok(!('session' in JSON.parse(call.stdin)));
+  const files = committed(linked);
+  assert.strictEqual(files.length, 2);
+  assert.match(files[0], /^\.work\/aidb\/events\//);
+  assert.strictEqual(files[1], '.work/specs/auth/spec.md');
+  assert.strictEqual(h.git(linked, 'status', '--porcelain'), '');
+
+  const failing = project(true);
+  assert.match(run(failing, { AIDB_STUB_FAIL: '1' }).err, /Specs not stored in AIDB: aidb stub: forced failure/);
+  assert.deepStrictEqual(committed(failing), ['.work/specs/auth/spec.md']);
+
+  const off = project(false);
+  run(off);
+  assert.ok(!fs.existsSync(path.join(off, 'aidb.log')), 'link off: no aidb process');
+  assert.deepStrictEqual(committed(off), ['.work/specs/auth/spec.md']);
+}
+
 // amend: replaces or adds the session's delta; refuses without a grill, an invalid delta, a finished session.
 {
   const root = h.gitProject('gps-spec-amend-');

@@ -179,4 +179,30 @@ assert.deepStrictEqual(h.json(aidbRoot, 'config.js', [], stubEnv).aidb,
 res = h.ok(aidbRoot, 'config.js', [], noAidb);
 assert.match(res.out, /aidb\.enabled = true \(aidb not found: not on the PATH\)/);
 
+// --enable-aidb sends the living specs in spec mode, also with the link already
+// on; bare config.js sends nothing and a failed send still turns the link on.
+assert.ok(!fs.readFileSync(aidbLog, 'utf-8').includes('record-specs'), 'no spec mode: nothing sent');
+assert.strictEqual(h.json(aidbRoot, 'config.js', ['--enable-aidb'], stubEnv).aidb.specsSent, false);
+fs.mkdirSync(path.join(aidbRoot, '.work', 'specs'));
+const sends = () => fs.readFileSync(aidbLog, 'utf-8').split('\n').filter((l) => l.includes('record-specs')).length;
+h.ok(aidbRoot, 'config.js', [], stubEnv);
+assert.strictEqual(sends(), 0, 'no --enable-aidb: nothing sent');
+res = h.ok(aidbRoot, 'config.js', ['--enable-aidb'], stubEnv);
+assert.match(res.out, /Living specs sent to AIDB/);
+assert.doesNotMatch(res.out, /event files/);
+assert.strictEqual(sends(), 1);
+assert.strictEqual(h.json(aidbRoot, 'config.js', ['--enable-aidb'], stubEnv).aidb.specsSent, true);
+
+fs.writeFileSync(aidbFile, offText);
+res = h.ok(aidbRoot, 'config.js', ['--enable-aidb'], { ...stubEnv, AIDB_STUB_NO_SPECS: '1' });
+assert.match(res.err, /Specs not stored in AIDB: storing specs needs aidb 0\.5\.0 or newer/);
+assert.doesNotMatch(res.out, /Living specs sent/);
+assert.strictEqual(JSON.parse(fs.readFileSync(aidbFile, 'utf-8')).aidb.enabled, true);
+
+// The event files the send wrote are named in the text.
+const eventsRoot = h.gitProject('gps-config-aidb-events-');
+fs.mkdirSync(path.join(eventsRoot, '.work', 'specs'), { recursive: true });
+res = h.ok(eventsRoot, 'config.js', ['--enable-aidb'], { ...stubEnv, AIDB_STUB_EVENTS: '1' });
+assert.match(res.out, /event files under \.work\/aidb\/events/);
+
 h.done('config.test.js');

@@ -216,7 +216,8 @@ assert.ok(!fs.existsSync(aidbLog), 'link off: no aidb process');
   assert.strictEqual(h.git(linked, 'status', '--porcelain', '--untracked-files=all'), '', 'finish leaves a clean tree');
   const committed = h.git(linked, 'log', '--grep=^chore(gps)', '--diff-filter=A', '--name-only', '--format=', '--', '.work/aidb')
     .split('\n').filter(Boolean);
-  assert.strictEqual(committed.length, calls.length, 'every event file is in a chore(gps) commit');
+  // One more than the calls since: the send of --enable-aidb wrote one too.
+  assert.strictEqual(committed.length, calls.length + 1, 'every event file is in a chore(gps) commit');
   delete process.env.AIDB_STUB_EVENTS;
 
   for (const file of [aidbLog, `${aidbLog}.plan`, failLog]) fs.rmSync(file, { force: true });

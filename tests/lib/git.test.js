@@ -7,7 +7,7 @@ const { execSync } = require('child_process');
 const { gitProject, git: fixtureGit } = require('../helpers');
 const {
   readRecentCommits, readGitStatus, commitFiles, restoreFromHead, commitExists, describeCommit,
-  commitWorkDir, commitRemainingChanges, describeWorkCommit, branchesHolding, isIgnored, GPS_WORK_PATHS,
+  aidbEventFiles, commitWorkDir, commitRemainingChanges, describeWorkCommit, branchesHolding, isIgnored, GPS_WORK_PATHS,
   failureReason, commitMessages, defaultBranch, isCleanTree, tagExists, createTag, headCommit, pushWithTags, remoteHasTag, remoteBranchAt, headSha, fetchBehind,
   commitFilesSince, commitsSince, firstParentCommitsSince, filesChangedSince, firstParentFileHistory, safeGitArgs, gitPrivatePath, pushBranch, changedTrackedFiles,
 } = require('../../skills/gps/scripts/lib/git');
@@ -443,6 +443,20 @@ for (const spelling of ['dot', 'native', 'absolute']) {
   fs.rmSync(excludes, { force: true });
   fs.rmSync(root, { recursive: true, force: true });
 }
+// aidbEventFiles: the uncommitted event files, only with the link on and the folder not ignored.
+{
+  const root = gitProject('gps-aidb-events-');
+  const events = path.join(root, '.work', 'aidb', 'events');
+  fs.mkdirSync(events, { recursive: true });
+  fs.writeFileSync(path.join(events, 'e.jsonl'), '{}\n');
+  assert.deepStrictEqual(aidbEventFiles(root), [], 'link off');
+  fs.writeFileSync(path.join(root, '.work', 'gps-config.json'), '{"aidb":{"enabled":true}}\n');
+  assert.deepStrictEqual(aidbEventFiles(root), ['.work/aidb/events/e.jsonl']);
+  fs.writeFileSync(path.join(root, '.gitignore'), '.work/aidb/\n');
+  assert.deepStrictEqual(aidbEventFiles(root), [], 'ignored');
+  fs.rmSync(root, { recursive: true, force: true });
+}
+
 // commitWorkDir: .work/ in its own commit; other staged files stay staged,
 // a path the user git-ignores stays out.
 {
