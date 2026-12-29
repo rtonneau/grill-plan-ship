@@ -109,6 +109,30 @@
         "ticket": "02-report-data",
         "commit": "a228984"
       }
+    },
+    {
+      "at": "2026-12-29T09:31:47.932Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-report-page.md",
+        "03-implement/03-report-page/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-report-page"
+      }
+    },
+    {
+      "at": "2026-12-29T09:45:43.456Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/03-report-page/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-report-page",
+        "commit": "78ca53e"
+      }
     }
   ],
   "start_commit": "868ed3737bdd0dee87ef8fffe7886b26bf430967",
