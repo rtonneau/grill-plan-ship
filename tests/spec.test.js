@@ -1,7 +1,8 @@
-// tests/spec.test.js: spec.js list, on, validate, coverage and baseline.
+// tests/spec.test.js: spec.js list, on, validate, coverage, baseline, map and report.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const h = require('./helpers');
 
 const SPEC = (title, scenario = 'Valid login') => `# ${title}
@@ -340,6 +341,7 @@ const payload = (root, text) => {
   assert.match(last.date, /^\d{4}-\d\d-\d\d$/);
 
   assert.strictEqual(data.map.commitsSince, 2);
+  assert.strictEqual(data.map.specCommitsSince, 1); // the billing finish came after the map
   assert.match(data.map.sha, /^[0-9a-f]{40}$/);
   assert.deepStrictEqual(data.map.rows.map((r) => r.slug), ['shipping', 'auth', 'billing']); // the saved order
   assert.deepStrictEqual(data.unspecced, [{
@@ -370,6 +372,49 @@ const payload = (root, text) => {
   assert.deepStrictEqual(h.json(root, 'spec.js', ['report']).openSessions, [{
     id: path.basename(h.sessionDir(root)), phase: 'grill', deltas: [{ name: 'auth', added: 0, modified: 0, removed: 1, renamed: 0 }],
   }]);
+  // an unspecced map row that has a living spec since is no longer unspecced.
+  h.ok(root, 'spec.js', ['baseline', '--from', payload(root, `--- spec: shipping ---\n${specOf('Shipping', [['Ship', ['Sent']]])}`)]);
+  assert.deepStrictEqual(h.json(root, 'spec.js', ['report']).unspecced, []);
+}
+
+// report page: REPORT.html written and committed alone, the injected data round-trips,
+// a "</script>" in a spec stays inside the data, the inline script compiles, a second run changes nothing.
+{
+  const root = h.gitProject('gps-spec-report-page-');
+  h.ok(root, 'spec.js', ['on']);
+  const purpose = 'Closes </script><!-- early and keeps `code` and $& as text.';
+  h.ok(root, 'spec.js', ['baseline', '--from', payload(root, `--- spec: auth ---\n${SPEC('Auth').replace('Let people sign in.', () => purpose)}`)]);
+  write(root, 'staged.txt', 'x\n');
+  h.git(root, 'add', 'staged.txt');
+  const before = h.git(root, 'rev-list', '--count', 'HEAD');
+
+  const written = h.ok(root, 'spec.js', ['report']).out;
+  assert.match(written, /Report written and committed \([0-9a-f]{7}\): \.work\/specs\/REPORT\.html\nNext: [^\n]+\n?$/);
+  assert.strictEqual(h.git(root, 'rev-list', '--count', 'HEAD'), String(Number(before) + 1));
+  assert.strictEqual(h.git(root, 'log', '-1', '--format=%s'), 'chore(gps): spec report');
+  assert.strictEqual(h.git(root, 'show', '--name-only', '--format=', 'HEAD'), '.work/specs/REPORT.html');
+  assert.strictEqual(h.git(root, 'diff', '--cached', '--name-only'), 'staged.txt', 'the staged file stays staged, uncommitted');
+
+  const html = fs.readFileSync(path.join(root, '.work', 'specs', 'REPORT.html'), 'utf-8');
+  assert.strictEqual(html.split('</script>').length, 2, 'one closing script tag: the page\'s own');
+  assert.ok(!html.includes('<!-- early'));
+  assert.ok(!html.includes(path.basename(root)), 'no absolute path');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.doesNotThrow(() => new vm.Script(script));
+  const injected = JSON.parse(script.match(/const D = (.*);\n/)[1]);
+  assert.strictEqual(injected.capabilities[0].purpose, purpose);
+
+  // a second run: the same bytes, nothing written or committed, exit 0.
+  const again = h.json(root, 'spec.js', ['report']);
+  const { path: rel, unchanged, commit, ...pageData } = again;
+  assert.deepStrictEqual([rel, unchanged, commit], ['.work/specs/REPORT.html', true, null]);
+  assert.deepStrictEqual(injected, pageData);
+  assert.match(h.ok(root, 'spec.js', ['report']).out, /Report unchanged: \.work\/specs\/REPORT\.html[^\n]*\nNext: /);
+  assert.strictEqual(h.git(root, 'rev-list', '--count', 'HEAD'), String(Number(before) + 1));
+  assert.strictEqual(fs.readFileSync(path.join(root, '.work', 'specs', 'REPORT.html'), 'utf-8'), html);
+  // a CRLF checkout of the same page (autocrlf) is unchanged too.
+  fs.writeFileSync(path.join(root, '.work', 'specs', 'REPORT.html'), html.replace(/\n/g, '\r\n'));
+  assert.strictEqual(h.json(root, 'spec.js', ['report']).unchanged, true);
 }
 
 console.log('spec.test.js: all assertions passed');

@@ -15,7 +15,7 @@ skills/gps/
 ├── SKILL.md              router: command table, script contract, autonomy and state rules (< 100 lines; CI fails > 200)
 ├── references/<cmd>.md   one short file per command: judgment steps + one-line script calls (≤ 40 lines)
 ├── scripts/<name>.js     one script per deterministic step; lib/ holds shared helpers, lib/cli.js the contract
-└── assets/               markdown templates only
+└── assets/               markdown templates and the HTML report template (spec-report.html)
 agents/gps-<role>.md      Claude plugin agent per role in ROLES (lib/host-dispatch.js): tool limits only, body points at the brief (decision 0019)
 skills/idea/              Idea backlog skill, same shape, independent (decision 0009)
 docs/decisions/NNNN-*.md  design decisions with their reasons

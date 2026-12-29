@@ -9,7 +9,7 @@ const {
   readRecentCommits, readGitStatus, commitFiles, restoreFromHead, commitExists, describeCommit,
   commitWorkDir, commitRemainingChanges, describeWorkCommit, branchesHolding, isIgnored, GPS_WORK_PATHS,
   failureReason, commitMessages, defaultBranch, isCleanTree, tagExists, createTag, headCommit, pushWithTags, remoteHasTag, remoteBranchAt, headSha, fetchBehind,
-  commitFilesSince, commitsSince, filesChangedSince, firstParentFileHistory, safeGitArgs, gitPrivatePath, pushBranch, changedTrackedFiles,
+  commitFilesSince, commitsSince, firstParentCommitsSince, filesChangedSince, firstParentFileHistory, safeGitArgs, gitPrivatePath, pushBranch, changedTrackedFiles,
 } = require('../../skills/gps/scripts/lib/git');
 
 const readGitStatusSummary = (root, dir) => readGitStatus(root, dir).session;
@@ -736,6 +736,10 @@ assert.ok(!/safe\.directory C:/.test(dubious), 'the misleading suggestion is not
   // filesChangedSince: the matching files that differ from sha to HEAD.
   assert.deepStrictEqual(filesChangedSince(root, before, ['d']), ['d/b.js']);
   assert.strictEqual(filesChangedSince(root, 'f'.repeat(40), ['d']), null);
+  // firstParentCommitsSince: the first-parent commits after sha that touch the paths.
+  assert.strictEqual(firstParentCommitsSince(root, before, ['d']), 1);
+  assert.strictEqual(firstParentCommitsSince(root, before, ['nothing-here']), 0);
+  assert.strictEqual(firstParentCommitsSince(root, 'f'.repeat(40), ['d']), null);
   fs.rmSync(root, { recursive: true, force: true });
 }
 

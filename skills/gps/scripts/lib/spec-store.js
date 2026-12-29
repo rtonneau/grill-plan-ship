@@ -13,7 +13,7 @@ const path = require('path');
 const { parseSpec, parseDelta } = require('./spec');
 const { toLines } = require('./guard');
 const {
-  trackedFiles, commitFilesSince, commitsSince, filesChangedSince, firstParentFileHistory,
+  trackedFiles, commitFilesSince, commitsSince, filesChangedSince, firstParentFileHistory, firstParentCommitsSince,
 } = require('./git');
 const { listTickets } = require('./ticket-queue');
 
@@ -279,8 +279,12 @@ function capabilitiesChangedSince(projectRoot, sha) {
   return files === null ? null : new Set(files.map(capabilityOfPath));
 }
 
+// How many specHistory entries come after the commit `sha` (the last ones);
+// null when `sha` is unknown here.
+const specCommitsSince = (projectRoot, sha) => firstParentCommitsSince(projectRoot, sha, [LIVING_SPEC_PATHSPEC]);
+
 module.exports = {
-  mapPath, readMapStamp, specHistory, capabilitiesChangedSince,
+  mapPath, readMapStamp, specHistory, capabilitiesChangedSince, specCommitsSince,
   isTestFile, areaSignals, pendingSeedSlugs, openIdeaNames,
   specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, sessionDeltaPaths, readSessionDeltas, deltaScenarios, traceKey, traceLocations, tracedKeys, readTraceGaps, deltaCoverage,
 };

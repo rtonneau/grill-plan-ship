@@ -357,6 +357,14 @@ function commitsSince(projectRoot, sha, ...exceptPaths) {
   return out === null ? null : Number(out);
 }
 
+// Number of first-parent commits in `sha..HEAD` that change a file matching
+// `pathspecs`; null when `sha` is not a commit of this repository.
+function firstParentCommitsSince(projectRoot, sha, pathspecs) {
+  if (!/^[0-9a-f]{7,40}$/.test(sha)) return null;
+  const out = tryGit(projectRoot, ['rev-list', '--count', '--first-parent', `${sha}..HEAD`, '--', ...pathspecs]);
+  return out === null ? null : Number(out);
+}
+
 // Project-relative files matching `pathspecs` that differ between `sha` and
 // HEAD; null when `sha` is not a commit of this repository.
 function filesChangedSince(projectRoot, sha, pathspecs) {
@@ -836,6 +844,7 @@ module.exports = {
   trackedFiles,
   commitFilesSince,
   commitsSince,
+  firstParentCommitsSince,
   filesChangedSince,
   firstParentFileHistory,
   pathHasChanges,

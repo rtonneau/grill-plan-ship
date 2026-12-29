@@ -9,7 +9,7 @@
  * spec.js map [--json]                         signals for mapping an existing area (writes nothing): capabilities, directories, seeds, Ideas
  * spec.js map --from <entries.json> [--json]   print the spec map; with spec mode on, save it as .work/specs/MAP.md and commit it
  * spec.js amend <capability> --from <file>      replace (or add) the session's delta for a capability
- * spec.js report [--json]                      the living specs in full, traces, map, spec history and open sessions
+ * spec.js report [--json]                      write and commit .work/specs/REPORT.html: the living specs in full, traces, map, spec history and open sessions
  *
  * /gps spec. A baseline payload holds one block per capability:
  *   --- spec: <capability> ---
@@ -31,8 +31,9 @@ const { resolveSession, sessionsDirOf } = require('./lib/session-store');
 const { buildStatusReport } = require('./lib/status');
 const { resolveWriteTarget } = require('./lib/write-target');
 const { recordEvent, sessionPath } = require('./lib/history');
+const { loadTemplate } = require('./lib/templates');
 const {
-  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, readSessionDeltas, traceKey, traceLocations, tracedKeys, readTraceGaps, deltaCoverage, areaSignals, pendingSeedSlugs, openIdeaNames, mapPath, readMapStamp, specHistory, capabilitiesChangedSince,
+  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, readSessionDeltas, traceKey, traceLocations, tracedKeys, readTraceGaps, deltaCoverage, areaSignals, pendingSeedSlugs, openIdeaNames, mapPath, readMapStamp, specHistory, capabilitiesChangedSince, specCommitsSince,
 } = require('./lib/spec-store');
 
 const MARKER_RE = /^--- spec: (.+?) ---\s*$/;
@@ -160,8 +161,14 @@ function saveMap(projectRoot, from) {
   };
 }
 
+// The page: the template with the data as a script literal. \u003c for every
+// "<" keeps "</script>" and "<!--" in a spec from closing or hiding the script.
+const reportPage = (data) => loadTemplate('spec-report.html')
+  .replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c'));
+
 // Everything the spec report shows: the living specs in full with their traces,
 // the saved map, the specs' history on this branch and the open sessions' deltas.
+// Written to .work/specs/REPORT.html and committed alone; the same bytes are left alone.
 function report(projectRoot) {
   if (!isSpecMode(projectRoot)) throw new GpsError('Spec mode is off (no .work/specs/).', 'Run /gps spec on.');
   const living = readLivingSpecs(projectRoot);
@@ -193,11 +200,11 @@ function report(projectRoot) {
     .map((s) => ({ id: s.sessionId, phase: s.phase, deltas: s.spec ? s.spec.capabilities : [] }));
   const data = {
     specCommit: last ? { sha: last.sha, date: last.date } : null,
-    map: saved ? { date: saved.date, sha: saved.sha, commitsSince: saved.commits, rows } : null,
+    map: saved ? { date: saved.date, sha: saved.sha, commitsSince: saved.commits, specCommitsSince: saved.sha ? specCommitsSince(projectRoot, saved.sha) : null, rows } : null,
     capabilities,
     history,
     openSessions,
-    unspecced: rows.filter((r) => r.status === 'unspecced'),
+    unspecced: rows.filter((r) => r.status === 'unspecced' && !capabilities.some((c) => c.name === r.slug)),
   };
   const scenarios = capabilities.flatMap((c) => c.requirements.flatMap((r) => r.scenarios));
   const count = (n, word, plural = `${word}s`) => `${n} ${n === 1 ? word : plural}`;
@@ -207,7 +214,21 @@ function report(projectRoot) {
     saved ? `Map: ${saved.date}${saved.commits === null ? '' : `, ${count(saved.commits, 'commit')} since`}; ${data.unspecced.length} unspecced.` : 'Map: none.',
     `Open sessions: ${openSessions.length}.`,
   ];
-  return { text: lines.join('\n'), data };
+  const file = path.join(specsDir(projectRoot), 'REPORT.html');
+  const rel = path.relative(projectRoot, file).split(path.sep).join('/');
+  const html = reportPage(data);
+  // The page holds no CR (JSON escapes it), so a CRLF checkout (autocrlf) of the same page counts as unchanged.
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf-8').replace(/\r\n/g, '\n') === html) {
+    lines.push(`Report unchanged: ${rel} (nothing written, nothing committed).`, `Next: open ${rel} in a browser.`);
+    return { text: lines.join('\n'), data: { ...data, path: rel, unchanged: true, commit: null } };
+  }
+  replaceFile(file, html);
+  const commit = commitFiles(projectRoot, [rel], 'chore(gps): spec report');
+  if (!commit.ok) {
+    throw new GpsError(`Wrote ${rel} but could not commit it: ${commit.reason}`, `Commit it by hand: ${commit.commands.join(' && ')}`);
+  }
+  lines.push(`✅ Report written and committed (${commit.sha ? commit.sha.slice(0, 7) : 'no sha'}): ${rel}`, `Next: open ${rel} in a browser.`);
+  return { text: lines.join('\n'), data: { ...data, path: rel, unchanged: false, commit: commit.sha } };
 }
 
 function on(projectRoot) {
