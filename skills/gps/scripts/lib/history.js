@@ -9,11 +9,15 @@
 // time with computeSessionState, so it always uses phase.js's vocabulary.
 // Event `files` are relative to the session directory, forward slashes.
 //
-// recordEvent never throws: history must never block a command.
+// recordEvent never throws: history must never block a command. A saved event
+// also goes to AIDB when the project's link is on (lib/aidb.js).
 
 const path = require('path');
 const { localDate, pad2, mdCell, writeJsonAtomic } = require('./guard');
 const { computeSessionState } = require('./phase');
+const { recordStep } = require('./aidb');
+const { buildStep } = require('./aidb-step');
+const { warn } = require('./cli');
 
 const TICKET_USAGE_KEY_RE = /^03-(\d+-.+)$/;
 
@@ -89,6 +93,9 @@ function recordEvent(configPath, config, sessionDir, { event, files, detail, at 
     history.push(entry);
     config.current_phase = phase;
     writeJsonAtomic(configPath, config);
+    // The session directory is <root>/.work/sessions/<id>.
+    const reason = recordStep(path.resolve(sessionDir, '..', '..', '..'), () => buildStep(sessionDir, config, entry));
+    if (reason) warn(`Step not stored in AIDB: ${reason}. Run aidb gps import to store what is missing.`);
     return true;
   } catch (err) {
     console.error(`⚠️  Session history not recorded: ${err && err.message ? err.message : err}`);

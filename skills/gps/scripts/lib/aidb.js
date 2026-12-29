@@ -9,6 +9,8 @@ const { execFileSync } = require('child_process');
 const { readJson } = require('./guard');
 
 const TIMEOUT_MS = 10000;
+// Set by the first step that could not be stored: a command waits and warns once.
+let stopped = false;
 
 function aidbCommand() {
   const override = process.env.GPS_AIDB_BIN;
@@ -22,19 +24,27 @@ function timeoutMs() {
   return override > 0 ? Math.min(override, TIMEOUT_MS) : TIMEOUT_MS;
 }
 
+// Runs aidb and returns its stdout; its output is never printed. Throws.
+function runAidb(args, options = {}) {
+  const aidb = aidbCommand();
+  return execFileSync(aidb.file, [...aidb.prefix, ...args], {
+    encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'], timeout: timeoutMs(), ...options,
+  });
+}
+
+// One line saying why an aidb call failed.
+function failureReason(err) {
+  if (err.code === 'ENOENT') return 'not on the PATH';
+  if (err.code === 'ETIMEDOUT') return `no answer within ${timeoutMs()} ms`;
+  return (String(err.stderr || '').trim() || String(err.message)).split('\n')[0].trim();
+}
+
 // { found: true, version } or { found: false, reason }; never throws.
 function detectAidb() {
   try {
-    const aidb = aidbCommand();
-    const out = execFileSync(aidb.file, [...aidb.prefix, '--version'], {
-      encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'], timeout: timeoutMs(),
-    });
-    return { found: true, version: out.trim() };
+    return { found: true, version: runAidb(['--version']).trim() };
   } catch (err) {
-    let reason = String(err.stderr || '').trim().split('\n')[0] || err.message;
-    if (err.code === 'ENOENT') reason = 'not on the PATH';
-    else if (err.code === 'ETIMEDOUT') reason = `no answer within ${timeoutMs()} ms`;
-    return { found: false, reason };
+    return { found: false, reason: failureReason(err) };
   }
 }
 
@@ -46,4 +56,20 @@ function aidbEnabled(projectRoot) {
   return Boolean(config && config.aidb && config.aidb.enabled === true);
 }
 
-module.exports = { aidbCommand, detectAidb, aidbEnabled };
+// With the link on, pipes buildStep() to `aidb gps record` in the project
+// root. Returns why it was not stored, else null; never throws. After a first
+// failure nothing more is sent by this process.
+function recordStep(projectRoot, buildStep) {
+  if (stopped) return null;
+  try {
+    if (aidbEnabled(projectRoot)) {
+      runAidb(['gps', 'record'], { cwd: projectRoot, input: JSON.stringify(buildStep()) });
+    }
+    return null;
+  } catch (err) {
+    stopped = true;
+    return failureReason(err);
+  }
+}
+
+module.exports = { aidbCommand, detectAidb, aidbEnabled, recordStep };
