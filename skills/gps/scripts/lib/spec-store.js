@@ -2,7 +2,7 @@
 //
 // Where living specs and a session's deltas sit on disk, and the checks
 // that read them: traces in tracked files, ticket coverage of delta scenarios,
-// recorded trace gaps.
+// recorded trace gaps, the saved map and the living specs' git history.
 //
 //   .work/specs/<capability>/spec.md     living spec (spec mode is on when .work/specs/ exists)
 //   .work/specs/TRACE-GAPS.md           scenarios no test can trace, on purpose
@@ -12,7 +12,9 @@ const fs = require('fs');
 const path = require('path');
 const { parseSpec, parseDelta } = require('./spec');
 const { toLines } = require('./guard');
-const { trackedFiles, commitFilesSince, commitsSince } = require('./git');
+const {
+  trackedFiles, commitFilesSince, commitsSince, filesChangedSince, firstParentFileHistory,
+} = require('./git');
 const { listTickets } = require('./ticket-queue');
 
 const MAX_TRACE_FILE_BYTES = 1024 * 1024;
@@ -57,21 +59,14 @@ const deltaScenarios = (delta) => [...delta.added, ...delta.modified].flatMap((r
 
 const traceKey = (capability, scenario) => `${capability}/${scenario}`;
 
-// The set of "<capability>/<scenario>" keys among `keys` that a tracked file
-// outside .work/ marks with "scenario: <capability>/<scenario>".
-function tracedKeys(projectRoot, keys) {
-  const found = new Set();
+// Map of each "<capability>/<scenario>" key among `keys` that a tracked file
+// outside .work/ marks with "scenario: <capability>/<scenario>" to its marks
+// as "<file>:<line>", in file order. A key without a mark is absent.
+function traceLocations(projectRoot, keys) {
+  const found = new Map();
   if (keys.length === 0) return found;
-  const marks = (text, key) => {
-    for (let at = text.indexOf(`scenario: ${key}`); at !== -1; at = text.indexOf(`scenario: ${key}`, at + 1)) {
-      // the name ends the line or is followed by a closer such as */ or -->, not more words
-      const rest = text.slice(at + 'scenario: '.length + key.length).split('\n', 1)[0];
-      if (/^\s*($|[^\w\s])/.test(rest)) return true;
-    }
-    return false;
-  };
   for (const rel of trackedFiles(projectRoot)) {
-    if (rel.startsWith('.work/') || found.size === keys.length) continue;
+    if (rel.startsWith('.work/')) continue;
     const file = path.join(projectRoot, rel);
     let text;
     try {
@@ -81,10 +76,22 @@ function tracedKeys(projectRoot, keys) {
       continue; // deleted from disk, or a directory (submodule)
     }
     if (!text.includes('scenario: ')) continue;
-    for (const key of keys) if (!found.has(key) && marks(text, key)) found.add(key);
+    for (const key of keys) {
+      const mark = `scenario: ${key}`;
+      for (let at = text.indexOf(mark); at !== -1; at = text.indexOf(mark, at + 1)) {
+        // the name ends the line or is followed by a closer such as */ or -->, not more words
+        const rest = text.slice(at + mark.length).split('\n', 1)[0];
+        if (!/^\s*($|[^\w\s])/.test(rest)) continue;
+        if (!found.has(key)) found.set(key, []);
+        found.get(key).push(`${rel}:${text.slice(0, at).split('\n').length}`);
+      }
+    }
   }
   return found;
 }
+
+// The set of keys among `keys` that a tracked file traces (traceLocations).
+const tracedKeys = (projectRoot, keys) => new Set(traceLocations(projectRoot, keys).keys());
 
 const TRACE_GAP_RE = /^- ([^/\s]+)\/(.+?) — ([a-z]+) — (.+?)\s*$/;
 
@@ -187,8 +194,31 @@ function openIdeaNames(projectRoot) {
   }).map((name) => name.slice(0, -3));
 }
 
-// The saved map's stamp: { date, commits } with commits the number of commits since the
-// map's commit, the map's own commit apart (null when that commit is unknown here); null without a readable map.
+// The table rows of MAP.md as saveMap writes them: { slug, status, strength,
+// purpose, files, requirements, gap, next }, gap and next null when empty.
+function mapRows(text) {
+  const rows = [];
+  let inTable = false;
+  for (const line of toLines(text)) {
+    if (/^\| Slug \|/.test(line)) inTable = true;
+    else if (!inTable || /^\| ---/.test(line)) continue;
+    else if (!line.startsWith('| ')) break;
+    else {
+      // mdCell escapes every pipe in a cell, so " | " only ever separates cells.
+      const cells = line.slice(2, -2).split(' | ').map((c) => c.replace(/\\\|/g, '|').trim());
+      const [slug, status, strength, purpose, files, requirements, gap, next] = cells;
+      rows.push({
+        slug, status, strength, purpose, files: files ? files.split(', ') : [], requirements: Number(requirements),
+        gap: gap || null, next: next ? next.replace(/^`|`$/g, '') : null,
+      });
+    }
+  }
+  return rows;
+}
+
+// The saved map: { date, sha, commits, rows } with commits the number of commits since the
+// map's commit, the map's own and the report's commits apart (null when that commit is
+// unknown here, sha null when the map names none); null without a readable map.
 function readMapStamp(projectRoot) {
   let text;
   try {
@@ -198,11 +228,59 @@ function readMapStamp(projectRoot) {
   }
   const date = text.match(/^Date: (\S+)\s*$/m);
   const sha = text.match(/^Commit: ([0-9a-f]{7,40})\s*$/m);
-  return date ? { date: date[1], commits: sha ? commitsSince(projectRoot, sha[1], '.work/specs/MAP.md') : null } : null;
+  if (!date) return null;
+  return {
+    date: date[1],
+    sha: sha ? sha[1] : null,
+    commits: sha ? commitsSince(projectRoot, sha[1], '.work/specs/MAP.md', '.work/specs/REPORT.html') : null,
+    rows: mapRows(text),
+  };
+}
+
+const LIVING_SPEC_PATHSPEC = ':(glob).work/specs/*/spec.md';
+const capabilityOfPath = (rel) => rel.split('/')[2];
+const requirementNames = (text) => (text === null ? [] : parseSpec(text).requirements.map((r) => r.name));
+const sortedObject = (map) => Object.fromEntries([...map].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+
+// What a commit subject says about the change: { kind, label, pr }.
+function describeSpecCommit(subject) {
+  const pr = subject.match(/\(#(\d+)\)/) || subject.match(/^Merge pull request #(\d+) /);
+  const baseline = subject.match(/^chore\(gps\): spec baseline (.+)$/);
+  const finish = subject.match(/^chore\(gps\): finish (\S+)$/);
+  const kind = baseline ? 'baseline' : finish ? 'session' : 'change';
+  const label = baseline ? baseline[1] : finish ? finish[1].replace(/^\d{4}-\d{2}-\d{2}__/, '') : subject;
+  return { kind, label, pr: pr ? Number(pr[1]) : null };
+}
+
+// One entry per first-parent commit of the checked-out branch that changed a
+// living spec, oldest first: { date, sha, kind, label, pr, requirements, changes }
+// with requirements the count per capability after the commit, and changes the
+// requirement names each changed capability gained and lost ({ added, removed }).
+function specHistory(projectRoot) {
+  const counts = new Map();
+  return firstParentFileHistory(projectRoot, [LIVING_SPEC_PATHSPEC]).map(({ short, date, subject, files }) => {
+    const changes = new Map();
+    for (const { path: rel, before, after } of files) {
+      const capability = capabilityOfPath(rel);
+      const was = requirementNames(before);
+      const now = requirementNames(after);
+      changes.set(capability, { added: now.filter((n) => !was.includes(n)), removed: was.filter((n) => !now.includes(n)) });
+      if (after === null) counts.delete(capability);
+      else counts.set(capability, now.length);
+    }
+    return { date, sha: short, ...describeSpecCommit(subject), requirements: sortedObject(counts), changes: sortedObject(changes) };
+  });
+}
+
+// The capabilities whose living spec differs between the commit `sha` and
+// HEAD, as a Set; null when `sha` is unknown here.
+function capabilitiesChangedSince(projectRoot, sha) {
+  const files = filesChangedSince(projectRoot, sha, [LIVING_SPEC_PATHSPEC]);
+  return files === null ? null : new Set(files.map(capabilityOfPath));
 }
 
 module.exports = {
-  mapPath, readMapStamp,
+  mapPath, readMapStamp, specHistory, capabilitiesChangedSince,
   isTestFile, areaSignals, pendingSeedSlugs, openIdeaNames,
-  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, sessionDeltaPaths, readSessionDeltas, deltaScenarios, traceKey, tracedKeys, readTraceGaps, deltaCoverage,
+  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, sessionDeltaPaths, readSessionDeltas, deltaScenarios, traceKey, traceLocations, tracedKeys, readTraceGaps, deltaCoverage,
 };

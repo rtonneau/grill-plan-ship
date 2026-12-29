@@ -9,6 +9,7 @@
  * spec.js map [--json]                         signals for mapping an existing area (writes nothing): capabilities, directories, seeds, Ideas
  * spec.js map --from <entries.json> [--json]   print the spec map; with spec mode on, save it as .work/specs/MAP.md and commit it
  * spec.js amend <capability> --from <file>      replace (or add) the session's delta for a capability
+ * spec.js report [--json]                      the living specs in full, traces, map, spec history and open sessions
  *
  * /gps spec. A baseline payload holds one block per capability:
  *   --- spec: <capability> ---
@@ -26,17 +27,20 @@ const { main, warn } = require('./lib/cli');
 const { GpsError, UsageError, isSlug, toLines, replaceFile, mdCell, localDate } = require('./lib/guard');
 const { parseSpec, parseDelta, validateSpec, validateDelta, renderSpec } = require('./lib/spec');
 const { commitFiles, headSha } = require('./lib/git');
-const { resolveSession } = require('./lib/session-store');
+const { resolveSession, sessionsDirOf } = require('./lib/session-store');
+const { buildStatusReport } = require('./lib/status');
 const { resolveWriteTarget } = require('./lib/write-target');
 const { recordEvent, sessionPath } = require('./lib/history');
 const {
-  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, readSessionDeltas, traceKey, tracedKeys, readTraceGaps, deltaCoverage, areaSignals, pendingSeedSlugs, openIdeaNames, mapPath, readMapStamp,
+  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, readSessionDeltas, traceKey, traceLocations, tracedKeys, readTraceGaps, deltaCoverage, areaSignals, pendingSeedSlugs, openIdeaNames, mapPath, readMapStamp, specHistory, capabilitiesChangedSince,
 } = require('./lib/spec-store');
 
 const MARKER_RE = /^--- spec: (.+?) ---\s*$/;
 const DELTA_SYNTAX_RE = /^## (ADDED|MODIFIED|REMOVED|RENAMED) Requirements\s*$/m;
 
 const scenarioKeys = (living) => living.flatMap(({ capability, spec }) => spec.requirements.flatMap((r) => r.scenarios.map((s) => traceKey(capability, s.name))));
+// The trace gaps by "<capability>/<scenario>" key: { reason, evidence }.
+const gapsByKey = (projectRoot) => new Map(readTraceGaps(projectRoot).map((g) => [traceKey(g.capability, g.scenario), { reason: g.reason, evidence: g.evidence }]));
 const failList = (headline, errors, hint) => new GpsError(`${headline}\n${errors.map((e) => `  - ${e}`).join('\n')}`, hint);
 
 function list(projectRoot) {
@@ -45,7 +49,7 @@ function list(projectRoot) {
   }
   const living = readLivingSpecs(projectRoot);
   const traced = tracedKeys(projectRoot, scenarioKeys(living));
-  const gaps = new Map(readTraceGaps(projectRoot).map((g) => [traceKey(g.capability, g.scenario), { reason: g.reason, evidence: g.evidence }]));
+  const gaps = gapsByKey(projectRoot);
   const scenarioState = (key, name) => {
     if (traced.has(key)) return { name, traced: true };
     return gaps.has(key) ? { name, traced: false, gap: gaps.get(key) } : { name, traced: false };
@@ -66,7 +70,7 @@ function list(projectRoot) {
   const saved = readMapStamp(projectRoot);
   if (saved) lines.push(`Spec map saved ${saved.date}${saved.commits === null ? '' : ` (${saved.commits} ${saved.commits === 1 ? 'commit' : 'commits'} since)`}.`);
   if (capabilities.length === 0) lines.push('Next: /gps spec map (or /gps spec baseline <area>), or /gps start <feature-name>.');
-  return { text: lines.join('\n'), data: { enabled: true, capabilities, map: saved } };
+  return { text: lines.join('\n'), data: { enabled: true, capabilities, map: saved && { date: saved.date, commits: saved.commits } } };
 }
 
 // Read-only signals for mapping an existing area: the agent explores, then writes the map.
@@ -154,6 +158,56 @@ function saveMap(projectRoot, from) {
     text: `${table}\n\n✅ Map saved and committed (${commit.sha ? commit.sha.slice(0, 7) : 'no sha'}): ${rel}\nNext: pick a row and run its command.`,
     data: { ...data, saved: true, path: rel, sha: sha, commit: commit.sha },
   };
+}
+
+// Everything the spec report shows: the living specs in full with their traces,
+// the saved map, the specs' history on this branch and the open sessions' deltas.
+function report(projectRoot) {
+  if (!isSpecMode(projectRoot)) throw new GpsError('Spec mode is off (no .work/specs/).', 'Run /gps spec on.');
+  const living = readLivingSpecs(projectRoot);
+  const locations = traceLocations(projectRoot, scenarioKeys(living));
+  const gaps = gapsByKey(projectRoot);
+  const saved = readMapStamp(projectRoot);
+  const rows = saved ? saved.rows : [];
+  const changed = saved && saved.sha ? capabilitiesChangedSince(projectRoot, saved.sha) : null;
+  const capabilities = living.map(({ capability, spec }) => ({
+    name: capability,
+    title: spec.title,
+    purpose: spec.purpose,
+    map: rows.find((r) => r.slug === capability) || null,
+    changedSinceMap: changed ? changed.has(capability) : null,
+    requirements: spec.requirements.map((r) => ({
+      name: r.name,
+      statement: r.text,
+      scenarios: r.scenarios.map((s) => {
+        const key = traceKey(capability, s.name);
+        const traces = locations.get(key) || [];
+        return { name: s.name, steps: s.steps, traced: traces.length > 0, traces, gap: gaps.get(key) || null };
+      }),
+    })),
+  }));
+  const history = specHistory(projectRoot);
+  const last = history[history.length - 1];
+  const openSessions = buildStatusReport(sessionsDirOf(projectRoot), projectRoot).sessions
+    .filter((s) => !s.finishedAt && s.phase !== 'finished')
+    .map((s) => ({ id: s.sessionId, phase: s.phase, deltas: s.spec ? s.spec.capabilities : [] }));
+  const data = {
+    specCommit: last ? { sha: last.sha, date: last.date } : null,
+    map: saved ? { date: saved.date, sha: saved.sha, commitsSince: saved.commits, rows } : null,
+    capabilities,
+    history,
+    openSessions,
+    unspecced: rows.filter((r) => r.status === 'unspecced'),
+  };
+  const scenarios = capabilities.flatMap((c) => c.requirements.flatMap((r) => r.scenarios));
+  const count = (n, word, plural = `${word}s`) => `${n} ${n === 1 ? word : plural}`;
+  const lines = [
+    `Spec report: ${count(capabilities.length, 'capability', 'capabilities')}, ${count(scenarios.length, 'scenario')} (${scenarios.filter((s) => s.traced).length} traced, ${scenarios.filter((s) => !s.traced && s.gap).length} trace gap, ${scenarios.filter((s) => !s.traced && !s.gap).length} untraced).`,
+    `History: ${count(history.length, 'spec commit')}${data.specCommit ? `, last ${data.specCommit.sha} on ${data.specCommit.date}` : ''}.`,
+    saved ? `Map: ${saved.date}${saved.commits === null ? '' : `, ${count(saved.commits, 'commit')} since`}; ${data.unspecced.length} unspecced.` : 'Map: none.',
+    `Open sessions: ${openSessions.length}.`,
+  ];
+  return { text: lines.join('\n'), data };
 }
 
 function on(projectRoot) {
@@ -306,7 +360,7 @@ function amend(projectRoot, capability, { from }) {
 }
 
 main({
-  usage: 'spec.js [list|on|validate [--session]|coverage|map [--from <entries.json>]|baseline --from <payload>|amend <capability> --from <file>] [--json]',
+  usage: 'spec.js [list|on|validate [--session]|coverage|map [--from <entries.json>]|baseline --from <payload>|amend <capability> --from <file>|report] [--json]',
   positionals: { min: 0, max: 2 },
   options: { from: 'string', session: 'boolean' },
   run({ positionals, options, projectRoot }) {
@@ -321,6 +375,7 @@ main({
     if (command === 'coverage') return coverage(projectRoot);
     if (command === 'baseline') return baseline(projectRoot, options);
     if (command === 'amend') return amend(projectRoot, positionals[1], options);
+    if (command === 'report') return report(projectRoot);
     throw new UsageError(`Unknown spec command "${command}".`);
   },
 });

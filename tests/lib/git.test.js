@@ -9,7 +9,7 @@ const {
   readRecentCommits, readGitStatus, commitFiles, restoreFromHead, commitExists, describeCommit,
   commitWorkDir, commitRemainingChanges, describeWorkCommit, branchesHolding, isIgnored, GPS_WORK_PATHS,
   failureReason, commitMessages, defaultBranch, isCleanTree, tagExists, createTag, headCommit, pushWithTags, remoteHasTag, remoteBranchAt, headSha, fetchBehind,
-  commitFilesSince, commitsSince, safeGitArgs, gitPrivatePath, pushBranch, changedTrackedFiles,
+  commitFilesSince, commitsSince, filesChangedSince, firstParentFileHistory, safeGitArgs, gitPrivatePath, pushBranch, changedTrackedFiles,
 } = require('../../skills/gps/scripts/lib/git');
 
 const readGitStatusSummary = (root, dir) => readGitStatus(root, dir).session;
@@ -726,6 +726,53 @@ assert.ok(!/safe\.directory C:/.test(dubious), 'the misleading suggestion is not
   assert.strictEqual(commitsSince(root, headSha(root), 'a.js'), 0);
   assert.strictEqual(commitsSince(root, 'f'.repeat(40)), null);
   assert.deepStrictEqual(commitFilesSince(fs.mkdtempSync(path.join(os.tmpdir(), 'gps-git-since-none-')), 180), []);
+  // several excepted paths: a commit touching only those is not counted.
+  const before = headSha(root);
+  fs.writeFileSync(path.join(root, 'a.js'), '3');
+  fs.writeFileSync(path.join(root, 'd', 'b.js'), '3');
+  fixtureGit(root, 'commit', '-q', '-am', 'three');
+  assert.strictEqual(commitsSince(root, before, 'a.js', 'd/b.js'), 0);
+  assert.strictEqual(commitsSince(root, before, 'a.js'), 1);
+  // filesChangedSince: the matching files that differ from sha to HEAD.
+  assert.deepStrictEqual(filesChangedSince(root, before, ['d']), ['d/b.js']);
+  assert.strictEqual(filesChangedSince(root, 'f'.repeat(40), ['d']), null);
+  fs.rmSync(root, { recursive: true, force: true });
+}
+
+// firstParentFileHistory: one entry per first-parent commit touching the paths, oldest
+// first, whole files before and after; a merge is one entry diffed against its first parent.
+{
+  const root = gitProject('gps-git-history-');
+  const put = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  };
+  put('s/x.md', 'one\ntwo\n');
+  fixtureGit(root, 'add', '.');
+  fixtureGit(root, 'commit', '-q', '-m', 'add x (#3)');
+  fixtureGit(root, 'switch', '-q', '-c', 'side');
+  put('s/x.md', 'one\nTWO\nthree\n');
+  put('s/y.md', 'y'); // no final newline
+  fixtureGit(root, 'add', '.');
+  fixtureGit(root, 'commit', '-q', '-m', 'side edit');
+  fixtureGit(root, 'switch', '-q', 'main');
+  put('other.js', 'x\n');
+  fixtureGit(root, 'add', '.');
+  fixtureGit(root, 'commit', '-q', '-m', 'unrelated');
+  fixtureGit(root, 'merge', '-q', '--no-ff', '-m', 'Merge side', 'side');
+  fs.rmSync(path.join(root, 's', 'y.md'));
+  fixtureGit(root, 'commit', '-q', '-am', 'drop y');
+  const found = firstParentFileHistory(root, [':(glob)s/*.md']);
+  assert.deepStrictEqual(found.map((c) => c.subject), ['add x (#3)', 'Merge side', 'drop y']);
+  assert.match(found[0].short, /^[0-9a-f]{7,}$/);
+  assert.match(found[0].date, /^\d{4}-\d\d-\d\d$/);
+  assert.deepStrictEqual(found[0].files, [{ path: 's/x.md', before: null, after: 'one\ntwo\n' }]);
+  assert.deepStrictEqual(found[1].files, [
+    { path: 's/x.md', before: 'one\ntwo\n', after: 'one\nTWO\nthree\n' },
+    { path: 's/y.md', before: null, after: 'y' },
+  ]);
+  assert.deepStrictEqual(found[2].files, [{ path: 's/y.md', before: 'y', after: null }]);
+  assert.deepStrictEqual(firstParentFileHistory(fs.mkdtempSync(path.join(os.tmpdir(), 'gps-git-history-none-')), ['s']), []);
   fs.rmSync(root, { recursive: true, force: true });
 }
 
