@@ -51,9 +51,25 @@ const payload = (root, text) => {
   assert.strictEqual(data.capabilities[0].requirements, 1);
   assert.deepStrictEqual(data.capabilities[0].scenarios, [{ name: 'Valid login', traced: true }, { name: 'Bad password', traced: false }]);
   const text = h.ok(root, 'spec.js').out;
-  assert.match(text, /- auth: 1 requirements, 2 scenarios/);
+  assert.match(text, /- auth: 1 requirements, 2 scenarios \(1 traced, 0 trace gap, 1 untraced\)/);
   assert.match(text, /traced: Valid login/);
   assert.match(text, /untraced: Bad password/);
+
+  // trace gaps: an untraced scenario with an entry is a gap; a traced or unknown one is warned by validate.
+  assert.strictEqual(h.ok(root, 'spec.js', ['validate']).err, '');
+  write(root, '.work/specs/TRACE-GAPS.md', '- auth/Bad password — window — a screenshot\r\n- auth/Valid login — lab — a bench\r\n- auth/Gone — lab — nothing\r\n');
+  assert.deepStrictEqual(h.json(root, 'spec.js').capabilities[0].scenarios, [
+    { name: 'Valid login', traced: true },
+    { name: 'Bad password', traced: false, gap: { reason: 'window', evidence: 'a screenshot' } },
+  ]);
+  const gapText = h.ok(root, 'spec.js').out;
+  assert.match(gapText, /2 scenarios \(1 traced, 1 trace gap, 0 untraced\)/);
+  assert.match(gapText, /trace gap: Bad password/);
+  const warned = h.ok(root, 'spec.js', ['validate']);
+  assert.match(warned.err, /"auth\/Valid login" is traced now/);
+  assert.match(warned.err, /"auth\/Gone" names no scenario/);
+  assert.doesNotMatch(warned.err, /Bad password/);
+  fs.rmSync(path.join(root, '.work', 'specs', 'TRACE-GAPS.md'));
 
   // validate: clean, then a broken living spec exits 1 with the errors.
   assert.match(h.ok(root, 'spec.js', ['validate']).out, /1 living spec valid/);

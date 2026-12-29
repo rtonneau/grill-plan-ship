@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * spec.js [list] [--json]                       capabilities, requirement and scenario counts, traced scenarios
+ * spec.js [list] [--json]                       capabilities, requirement and scenario counts, traced scenarios and trace gaps
  * spec.js on [--json]                           turn spec mode on (creates .work/specs/)
  * spec.js validate [--session] [--json]         check the living specs (and the session's delta)
  * spec.js coverage [--json]                     which tickets name each delta scenario
@@ -22,7 +22,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { main } = require('./lib/cli');
+const { main, warn } = require('./lib/cli');
 const { GpsError, UsageError, isSlug, toLines, replaceFile, mdCell, localDate } = require('./lib/guard');
 const { parseSpec, parseDelta, validateSpec, validateDelta, renderSpec } = require('./lib/spec');
 const { commitFiles, headSha } = require('./lib/git');
@@ -30,12 +30,13 @@ const { resolveSession } = require('./lib/session-store');
 const { resolveWriteTarget } = require('./lib/write-target');
 const { recordEvent, sessionPath } = require('./lib/history');
 const {
-  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, readSessionDeltas, traceKey, tracedKeys, deltaCoverage, areaSignals, pendingSeedSlugs, openIdeaNames, mapPath, readMapStamp,
+  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, readSessionDeltas, traceKey, tracedKeys, readTraceGaps, deltaCoverage, areaSignals, pendingSeedSlugs, openIdeaNames, mapPath, readMapStamp,
 } = require('./lib/spec-store');
 
 const MARKER_RE = /^--- spec: (.+?) ---\s*$/;
 const DELTA_SYNTAX_RE = /^## (ADDED|MODIFIED|REMOVED|RENAMED) Requirements\s*$/m;
 
+const scenarioKeys = (living) => living.flatMap(({ capability, spec }) => spec.requirements.flatMap((r) => r.scenarios.map((s) => traceKey(capability, s.name))));
 const failList = (headline, errors, hint) => new GpsError(`${headline}\n${errors.map((e) => `  - ${e}`).join('\n')}`, hint);
 
 function list(projectRoot) {
@@ -43,18 +44,24 @@ function list(projectRoot) {
     return { text: 'Spec mode is off (no .work/specs/).\nNext: /gps spec on', data: { enabled: false, capabilities: [] } };
   }
   const living = readLivingSpecs(projectRoot);
-  const keys = living.flatMap(({ capability, spec }) => spec.requirements.flatMap((r) => r.scenarios.map((s) => traceKey(capability, s.name))));
-  const traced = tracedKeys(projectRoot, keys);
+  const traced = tracedKeys(projectRoot, scenarioKeys(living));
+  const gaps = new Map(readTraceGaps(projectRoot).map((g) => [traceKey(g.capability, g.scenario), { reason: g.reason, evidence: g.evidence }]));
+  const scenarioState = (key, name) => {
+    if (traced.has(key)) return { name, traced: true };
+    return gaps.has(key) ? { name, traced: false, gap: gaps.get(key) } : { name, traced: false };
+  };
   const capabilities = living.map(({ capability, spec }) => ({
     capability,
     title: spec.title,
     requirements: spec.requirements.length,
-    scenarios: spec.requirements.flatMap((r) => r.scenarios.map((s) => ({ name: s.name, traced: traced.has(traceKey(capability, s.name)) }))),
+    scenarios: spec.requirements.flatMap((r) => r.scenarios.map((s) => scenarioState(traceKey(capability, s.name), s.name))),
   }));
   const lines = [`Spec mode: on (${capabilities.length} ${capabilities.length === 1 ? 'capability' : 'capabilities'})`];
   for (const c of capabilities) {
-    lines.push(`- ${c.capability}: ${c.requirements} requirements, ${c.scenarios.length} scenarios`);
-    for (const s of c.scenarios) lines.push(`  - ${s.traced ? 'traced' : 'untraced'}: ${s.name}`);
+    const states = c.scenarios.map((s) => (s.traced ? 'traced' : s.gap ? 'trace gap' : 'untraced'));
+    const counts = ['traced', 'trace gap', 'untraced'].map((state) => `${states.filter((x) => x === state).length} ${state}`);
+    lines.push(`- ${c.capability}: ${c.requirements} requirements, ${c.scenarios.length} scenarios (${counts.join(', ')})`);
+    c.scenarios.forEach((s, i) => lines.push(`  - ${states[i]}: ${s.name}`));
   }
   const saved = readMapStamp(projectRoot);
   if (saved) lines.push(`Spec map saved ${saved.date}${saved.commits === null ? '' : ` (${saved.commits} ${saved.commits === 1 ? 'commit' : 'commits'} since)`}.`);
@@ -157,6 +164,17 @@ function on(projectRoot) {
   return { text: '✅ Spec mode on: created .work/specs/.\nNext: /gps spec baseline, or /gps start <feature-name>.', data: { enabled: true, created: true } };
 }
 
+// A trace gap entry is stale when its scenario is gone or a file traces it now.
+function warnStaleGaps(projectRoot, living) {
+  const keys = readTraceGaps(projectRoot).map((g) => traceKey(g.capability, g.scenario));
+  const existing = new Set(scenarioKeys(living));
+  const traced = tracedKeys(projectRoot, keys.filter((key) => existing.has(key)));
+  for (const key of keys) {
+    if (!existing.has(key)) warn(`TRACE-GAPS.md: "${key}" names no scenario in the living specs; remove or rename the entry.`);
+    else if (traced.has(key)) warn(`TRACE-GAPS.md: "${key}" is traced now; remove the entry.`);
+  }
+}
+
 function validate(projectRoot, { session }) {
   if (!isSpecMode(projectRoot)) throw new GpsError('Spec mode is off (no .work/specs/).', 'Run /gps spec on.');
   const living = readLivingSpecs(projectRoot);
@@ -170,6 +188,7 @@ function validate(projectRoot, { session }) {
       errors.push(...validateDelta(delta, current ? current.spec : null).map((e) => `delta ${capability}: ${e}`));
     }
   }
+  warnStaleGaps(projectRoot, living);
   if (errors.length > 0) throw failList(`${errors.length} spec problem${errors.length === 1 ? '' : 's'}:`, errors, 'Fix the spec files, then run spec.js validate again.');
   return {
     text: `✅ ${living.length} living spec${living.length === 1 ? '' : 's'}${session ? ` and ${deltas} session delta${deltas === 1 ? '' : 's'}` : ''} valid.`,

@@ -1,14 +1,17 @@
 // skills/gps/scripts/lib/spec-store.js
 //
 // Where living specs and a session's deltas sit on disk, and the checks
-// that read them: traces in tracked files, ticket coverage of delta scenarios.
+// that read them: traces in tracked files, ticket coverage of delta scenarios,
+// recorded trace gaps.
 //
 //   .work/specs/<capability>/spec.md     living spec (spec mode is on when .work/specs/ exists)
+//   .work/specs/TRACE-GAPS.md           scenarios no test can trace, on purpose
 //   <session>/01-grill/spec/<capability>.md   the session's delta for that capability
 
 const fs = require('fs');
 const path = require('path');
 const { parseSpec, parseDelta } = require('./spec');
+const { toLines } = require('./guard');
 const { trackedFiles, commitFilesSince, commitsSince } = require('./git');
 const { listTickets } = require('./ticket-queue');
 
@@ -81,6 +84,19 @@ function tracedKeys(projectRoot, keys) {
     for (const key of keys) if (!found.has(key) && marks(text, key)) found.add(key);
   }
   return found;
+}
+
+const TRACE_GAP_RE = /^- ([^/\s]+)\/(.+?) — ([a-z]+) — (.+?)\s*$/;
+
+// [{ capability, scenario, reason, evidence }] from the TRACE-GAPS.md lines
+// "- <capability>/<scenario> — <reason> — <evidence>"; every other line is ignored.
+function readTraceGaps(projectRoot) {
+  const file = path.join(specsDir(projectRoot), 'TRACE-GAPS.md');
+  if (!fs.existsSync(file)) return [];
+  return toLines(fs.readFileSync(file, 'utf-8'))
+    .map((line) => line.match(TRACE_GAP_RE))
+    .filter(Boolean)
+    .map(([, capability, scenario, reason, evidence]) => ({ capability, scenario, reason, evidence }));
 }
 
 // The text of a ticket's Acceptance Criteria (up to the next bold field).
@@ -188,5 +204,5 @@ function readMapStamp(projectRoot) {
 module.exports = {
   mapPath, readMapStamp,
   isTestFile, areaSignals, pendingSeedSlugs, openIdeaNames,
-  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, sessionDeltaPaths, readSessionDeltas, deltaScenarios, traceKey, tracedKeys, deltaCoverage,
+  specsDir, livingSpecPath, isSpecMode, readLivingSpecs, sessionDeltaPath, sessionDeltaPaths, readSessionDeltas, deltaScenarios, traceKey, tracedKeys, readTraceGaps, deltaCoverage,
 };
