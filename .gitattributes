@@ -1,1 +1,2 @@
 * text=auto eol=lf
+.work/aidb/events/*.jsonl -text -filter
