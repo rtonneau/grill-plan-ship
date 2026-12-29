@@ -79,6 +79,41 @@ for (const [env, reason] of [
 fs.writeFileSync(file, '{}');
 assert.strictEqual(fresh().recordStep(tmp, () => assert.fail('built with the link off')), null);
 assert.ok(!fs.existsSync(log));
+
+// recordSpecs: nothing with the link off or without .work/specs/.
+const unbuilt = () => assert.fail('built with nothing to send');
+assert.strictEqual(fresh().recordSpecs(tmp, unbuilt), null);
+fs.writeFileSync(file, JSON.stringify({ aidb: { enabled: true } }));
+assert.strictEqual(fresh().recordSpecs(tmp, unbuilt), null);
+fs.mkdirSync(path.join(tmp, '.work', 'specs'));
+fs.writeFileSync(file, '{}');
+assert.strictEqual(fresh().recordSpecs(tmp, unbuilt), null);
+assert.ok(!fs.existsSync(log));
+
+// Both on: the input is piped in the project root.
+fs.writeFileSync(file, JSON.stringify({ aidb: { enabled: true } }));
+assert.strictEqual(fresh().recordSpecs(tmp, () => ({ specs: [] })), null);
+assert.deepStrictEqual(calls().map((c) => [c.args, fs.realpathSync(c.cwd), c.stdin]),
+  [[['gps', 'record-specs'], fs.realpathSync(tmp), '{"specs":[]}']]);
+
+// After a failed send no more specs go, steps still do.
+for (const [env, reason] of [
+  [{ AIDB_STUB_FAIL: '1' }, 'aidb stub: forced failure'],
+  [{ AIDB_STUB_NO_SPECS: '1' }, 'storing specs needs aidb 0.5.0 or newer'],
+  [{ GPS_AIDB_BIN: path.join(tmp, 'no-such-aidb') }, 'not on the PATH'],
+]) {
+  const aidb = fresh();
+  Object.assign(process.env, env);
+  assert.strictEqual(aidb.recordSpecs(tmp, () => ({})), reason);
+  for (const name of Object.keys(env)) delete process.env[name];
+  process.env.GPS_AIDB_BIN = stub;
+  fs.rmSync(log, { force: true });
+  assert.strictEqual(aidb.recordSpecs(tmp, unbuilt), null, reason);
+  assert.ok(!fs.existsSync(log), `${reason}: no more specs are sent`);
+  assert.strictEqual(aidb.recordStep(tmp, () => ({})), null, reason);
+  assert.deepStrictEqual(calls().map((c) => c.args), [['gps', 'record']], reason);
+}
+assert.strictEqual(fresh().recordSpecs(tmp, () => { throw new Error('unreadable spec'); }), 'unreadable spec');
 delete process.env.GPS_AIDB_BIN;
 delete process.env.AIDB_STUB_LOG;
 

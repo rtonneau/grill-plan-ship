@@ -9,8 +9,10 @@ const { execFileSync } = require('child_process');
 const { readJson } = require('./guard');
 
 const TIMEOUT_MS = 10000;
-// Set by the first step that could not be stored: a command waits and warns once.
+// Set by the first step, or specs, that could not be stored: a command waits
+// and warns once for each.
 let stopped = false;
+let specsStopped = false;
 
 function aidbCommand() {
   const override = process.env.GPS_AIDB_BIN;
@@ -92,4 +94,23 @@ function recordStep(projectRoot, buildStep) {
   }
 }
 
-module.exports = { aidbCommand, detectAidb, aidbEnabled, recallLine, recordStep };
+// With the link on and spec mode on (.work/specs/ exists), pipes buildInput()
+// to `aidb gps record-specs` in the project root. Returns why the specs were
+// not stored, else null; never throws. After a first failure this process sends
+// no more specs; steps are still sent.
+function recordSpecs(projectRoot, buildInput) {
+  if (specsStopped) return null;
+  try {
+    if (aidbEnabled(projectRoot) && fs.existsSync(path.join(projectRoot, '.work', 'specs'))) {
+      runAidb(['gps', 'record-specs'], { cwd: projectRoot, input: JSON.stringify(buildInput()) });
+    }
+    return null;
+  } catch (err) {
+    specsStopped = true;
+    // What aidb before 0.5.0 answers.
+    if (/unrecognized subcommand/.test(String(err.stderr))) return 'storing specs needs aidb 0.5.0 or newer';
+    return failureReason(err);
+  }
+}
+
+module.exports = { aidbCommand, detectAidb, aidbEnabled, recallLine, recordStep, recordSpecs };

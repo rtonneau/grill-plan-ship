@@ -2,7 +2,9 @@
 //   AIDB_STUB_LOG   file that gets one JSON line per call: { args, cwd, stdin }
 //   AIDB_STUB_FAIL  exit 1 with a message on stderr
 //   AIDB_STUB_HANG  do not answer (the caller's timeout ends it)
-//   AIDB_STUB_EVENTS  each `gps record` writes a new file under .work/aidb/events/
+//   AIDB_STUB_EVENTS  each `gps record` and `gps record-specs` writes a new file
+//                   under .work/aidb/events/
+//   AIDB_STUB_NO_SPECS  answer `gps record-specs` as aidb 0.4.0, which has no such subcommand
 const fs = require('fs');
 const path = require('path');
 
@@ -22,11 +24,14 @@ if (process.env.AIDB_STUB_HANG) {
   process.exitCode = 1;
 } else if (args[0] === '--version') {
   process.stdout.write('aidb 0.0.0-stub\n');
+} else if (args[1] === 'record-specs' && process.env.AIDB_STUB_NO_SPECS) {
+  process.stderr.write("error: unrecognized subcommand 'record-specs'\n\n  tip: a similar subcommand exists: 'record'\n");
+  process.exitCode = 2;
 } else if (args[0] === 'gps') {
   if (process.env.AIDB_STUB_EVENTS) {
     const dir = path.join('.work', 'aidb', 'events');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, `${Date.now()}-${process.pid}.jsonl`), `${stdin}\n`);
   }
-  process.stdout.write('Recorded the step as #1\n');
+  process.stdout.write(args[1] === 'record-specs' ? 'Stored the specs\n' : 'Recorded the step as #1\n');
 }

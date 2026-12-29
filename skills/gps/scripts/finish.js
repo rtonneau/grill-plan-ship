@@ -43,6 +43,8 @@
  * INDEX.md (lib/spec.js planMerge), then `spec_merged` is recorded: a retry skips
  * the check and the merge, and a merge written but not recorded is recognized
  * from the specs. INDEX.md and the PR body list the capabilities with +A ~M -R →N.
+ * With the AIDB link on, the living specs are then sent to AIDB with the session
+ * and its renames (lib/aidb-specs.js), on a retry too.
  *
  * When the session wrote its changelog fragment (`changelog` in the config,
  * set by changelog-apply.js), INDEX.md gets a Changelog section linking the
@@ -88,6 +90,7 @@ const { cleanScratch, formatBytes } = require('./lib/scratch-dir');
 const { collectShortcuts, describeShortcut } = require('./lib/shortcuts');
 const { deltaCounts, describeCounts, planMerge } = require('./lib/spec');
 const { specsDir, livingSpecPath, isSpecMode, readLivingSpecs, readSessionDeltas, deltaCoverage } = require('./lib/spec-store');
+const { sendSpecs } = require('./lib/aidb-specs');
 
 // Where session directories live, relative to the project root, with '/' separators.
 const SESSIONS_REL = path.relative('.', sessionsDirOf('.')).split(path.sep).join('/');
@@ -502,6 +505,8 @@ function finishSession({ options, projectRoot, warn }) {
   }
 
   mergeSpecs(projectRoot, sessionDir, configPath, config, deltas);
+  // Before the .work/ commit, which then holds what AIDB wrote for it.
+  if (deltas.length > 0) sendSpecs(projectRoot, warn, { sessionDir, config });
 
   const finishedAt = config.finished_at || journal.finishedAt;
   const events = [

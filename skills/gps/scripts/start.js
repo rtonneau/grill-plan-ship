@@ -17,7 +17,8 @@
  * A scouted seed whose slug matches the session's is consumed: printed as
  * the grill's starting context and removed from .pending-seeds.json.
  * With the AIDB link on (aidb.enabled), a new session, or a resumed one still
- * in the grill, is told to run `aidb recall` for past decisions.
+ * in the grill, is told to run `aidb recall` for past decisions. In spec mode
+ * a new session first sends the living specs to AIDB (lib/aidb-specs.js).
  * With --worktree the session gets its own linked git worktree on a new
  * session branch (default <type>/<slug> at ../<repo>-worktrees/<session-id>),
  * and is created there: one session per worktree runs in parallel with the
@@ -46,6 +47,7 @@ const {
 const { needsSetup } = require('./lib/setup');
 const { recordEvent } = require('./lib/history');
 const { recallLine } = require('./lib/aidb');
+const { sendSpecs } = require('./lib/aidb-specs');
 const { GpsError, UsageError, slugify, localDate, readJson } = require('./lib/guard');
 
 // The worktree base: --base if given, else the checked-out branch, unless it is busy (an
@@ -199,6 +201,8 @@ main({
     }
     const issueNote = options.issue && github ? ' and files the GitHub issue' : '';
     if (worktree) lines.push('', `Work in ${worktree.root} from now on: run every command and edit every file there.`);
+    // Before the lookup, so a hand edit or a merged branch is in AIDB when the grill reads it.
+    sendSpecs(projectRoot, warn);
     // The agent runs the lookup itself: choosing the words is judgment.
     const recall = recallLine(projectRoot, 'grill');
     lines.push('');

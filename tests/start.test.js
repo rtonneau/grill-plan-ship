@@ -361,4 +361,50 @@ const daysAgo = (n) => new Date(Date.now() - n * 86400000);
   assert.doesNotMatch(h.ok(root, 'start.js', ['two'], env).out, /aidb recall/);
 }
 
+{
+  // AIDB link and spec mode: a new session sends the living specs, a resumed one nothing.
+  const project = (enabled, specs) => {
+    const root = h.tempProject('gps-start-aidb-specs-');
+    fs.mkdirSync(path.join(root, '.work'));
+    fs.writeFileSync(path.join(root, '.work', 'gps-config.json'), JSON.stringify({ github: { enabled: false }, aidb: { enabled } }));
+    if (specs) {
+      fs.mkdirSync(path.join(root, '.work', 'specs', 'auth'), { recursive: true });
+      fs.writeFileSync(path.join(root, '.work', 'specs', 'auth', 'spec.md'),
+        '# Auth\n\n## Purpose\n\nSign in.\n\n## Requirements\n\n### Requirement: Sign in\nIt SHALL.\n');
+    }
+    const log = `${root}.aidb.log`;
+    const env = { GPS_AIDB_BIN: path.join(__dirname, 'fixtures', 'aidb-stub.js'), AIDB_STUB_LOG: log };
+    const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf-8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+    const sends = () => calls().filter((c) => c.args[1] === 'record-specs');
+    return { root, env, log, calls, sends };
+  };
+
+  const on = project(true, true);
+  h.ok(on.root, 'start.js', ['feat'], on.env);
+  assert.deepStrictEqual(on.sends().map((c) => JSON.parse(c.stdin)), [{
+    schemaVersion: 1,
+    specs: [{ capability: 'auth', title: 'Auth', purpose: 'Sign in.', requirements: [{ name: 'Sign in', text: 'It SHALL.' }] }],
+  }]);
+  h.ok(on.root, 'start.js', ['feat'], on.env);
+  assert.strictEqual(on.sends().length, 1, 'a resumed session sends nothing');
+
+  // A failed send warns once; the session starts and its step is stored.
+  fs.rmSync(on.log);
+  const old = h.ok(on.root, 'start.js', ['old'], { ...on.env, AIDB_STUB_NO_SPECS: '1' });
+  assert.strictEqual(old.err.match(/Specs not stored in AIDB/g).length, 1, old.err);
+  assert.match(old.err, /Specs not stored in AIDB: storing specs needs aidb 0\.5\.0 or newer\. Run \/gps config --enable-aidb to send them again\./);
+  assert.match(old.out, /Session started: .*__old/);
+  assert.deepStrictEqual(on.calls().map((c) => c.args[1]), ['record', 'record-specs']);
+
+  // Link off, or no .work/specs/: no process for specs.
+  const off = project(false, true);
+  h.ok(off.root, 'start.js', ['feat'], off.env);
+  assert.deepStrictEqual(off.calls(), []);
+  const plain = project(true, false);
+  h.ok(plain.root, 'start.js', ['feat'], plain.env);
+  assert.deepStrictEqual(plain.calls().map((c) => c.args[1]), ['record']);
+
+  for (const p of [on, off, plain]) fs.rmSync(p.log, { force: true });
+}
+
 h.done('start.test.js');

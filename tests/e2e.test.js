@@ -151,21 +151,28 @@ assert.match(seeded, /"sourcePath": "docs\/review\.md"/);
 
 assert.ok(!fs.existsSync(aidbLog), 'link off: no aidb process');
 
-// AIDB link on: one step per history event, in order, and the event files
-// AIDB writes for them are committed with the record.
+// AIDB link and spec mode on: one step per history event, in order, the living
+// specs at start and finish, and the event files AIDB writes for both are
+// committed with the record.
 {
   const linked = h.gitProject('gps-e2e-aidb-');
   // Committed up front, so that start has nothing to add to it.
   fs.writeFileSync(path.join(linked, '.gitignore'), '.scratch/\n');
-  h.git(linked, 'add', '.gitignore');
-  h.git(linked, 'commit', '-q', '-m', 'ignore scratch');
+  fs.mkdirSync(path.join(linked, '.work', 'specs', 'auth'), { recursive: true });
+  fs.writeFileSync(path.join(linked, '.work', 'specs', 'auth', 'spec.md'), '# Auth\n\n## Purpose\n\nSign in.\n\n## Requirements\n\n'
+    + '### Requirement: Sign in\n\nIt SHALL.\n\n#### Scenario: Login\n\n- WHEN w\n- THEN t\n');
+  h.git(linked, 'add', '.gitignore', '.work/specs');
+  h.git(linked, 'commit', '-q', '-m', 'ignore scratch, add specs');
   process.env.AIDB_STUB_EVENTS = '1';
   h.ok(linked, 'config.js', ['--enable-aidb']);
   fs.rmSync(aidbLog);
   const stubCalls = () => fs.readFileSync(aidbLog, 'utf-8').trim().split('\n').map((line) => JSON.parse(line));
   h.ok(linked, 'start.js', ['Linked']);
   const dir = h.sessionDir(linked);
-  const written = h.writeGrill(linked);
+  // The delta block goes after the last section of the payload.
+  const written = h.writeGrill(linked, {
+    Notes: 'None.\n\n--- spec: auth ---\n## ADDED Requirements\n\n### Requirement: Audit\nIt SHALL log.\n\n#### Scenario: Logged\n- WHEN w\n- THEN t',
+  });
   assert.doesNotMatch(written.out + written.err, /Recorded the step|AIDB/, 'a stored step is silent');
 
   // A failing aidb: a command that records two events warns and calls once.
@@ -185,14 +192,21 @@ assert.ok(!fs.existsSync(aidbLog), 'link off: no aidb process');
   assert.strictEqual(fs.readFileSync(failLog, 'utf-8').trim().split('\n').length, 1, 'one call');
   assert.deepStrictEqual(h.history(copy).slice(-2).map((e) => e.event), ['branch_created', 'plan_written']);
 
-  h.writePlan(linked, ['one']);
+  h.writePlan(linked, [{ slug: 'one', body: '**Acceptance Criteria:**\n- [ ] `auth/Logged` holds' }]);
   h.completeTicket(linked, 1, 'one');
   h.ok(linked, 'finish.js');
 
   const events = JSON.parse(fs.readFileSync(path.join(dir, '.session-config.json'), 'utf-8')).history;
   const calls = stubCalls();
-  assert.ok(calls.every((c) => c.args.join(' ') === 'gps record'));
-  const steps = calls.map((c) => JSON.parse(c.stdin));
+  const specNames = (added) => [{ capability: 'auth', added, modified: [], removed: [], renamed: [] }];
+  const inputs = (command) => calls.filter((c) => c.args.join(' ') === command).map((c) => JSON.parse(c.stdin));
+  const steps = inputs('gps record');
+  const sends = inputs('gps record-specs');
+  assert.strictEqual(steps.length + sends.length, calls.length);
+  assert.deepStrictEqual(sends.map((s) => [s.session, s.specs[0].requirements.map((r) => r.name)]), [
+    [undefined, ['Sign in']], [path.basename(dir), ['Sign in', 'Audit']],
+  ]);
+  assert.deepStrictEqual(steps.find((s) => s.event === 'spec_merged').spec, specNames(['Audit']));
   const pick = ({ event, at, phase, detail }) => ({ event, at, phase, detail });
   assert.deepStrictEqual(steps.map(pick), events.map(pick));
   const grill = steps.find((s) => s.event === 'grill_written');
@@ -202,7 +216,7 @@ assert.ok(!fs.existsSync(aidbLog), 'link off: no aidb process');
   assert.strictEqual(h.git(linked, 'status', '--porcelain', '--untracked-files=all'), '', 'finish leaves a clean tree');
   const committed = h.git(linked, 'log', '--grep=^chore(gps)', '--diff-filter=A', '--name-only', '--format=', '--', '.work/aidb')
     .split('\n').filter(Boolean);
-  assert.strictEqual(committed.length, steps.length, 'every event file is in a chore(gps) commit');
+  assert.strictEqual(committed.length, calls.length, 'every event file is in a chore(gps) commit');
   delete process.env.AIDB_STUB_EVENTS;
 
   for (const file of [aidbLog, `${aidbLog}.plan`, failLog]) fs.rmSync(file, { force: true });
