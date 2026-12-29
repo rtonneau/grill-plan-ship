@@ -134,6 +134,30 @@
         "ticket": "03-commit",
         "commit": "e90a334"
       }
+    },
+    {
+      "at": "2026-12-29T19:21:48.546Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/04-recall.md",
+        "03-implement/04-recall/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-recall"
+      }
+    },
+    {
+      "at": "2026-12-29T19:26:27.107Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/04-recall/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-recall",
+        "commit": "0173539"
+      }
     }
   ],
   "start_commit": "868ed3737bdd0dee87ef8fffe7886b26bf430967",
