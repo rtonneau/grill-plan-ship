@@ -34,7 +34,7 @@ const COMMANDS = Object.freeze({
   spec: {
     sendable: false,
     args: [
-      { name: 'subcommand', kind: 'enum', optional: true, values: ['on', 'map', 'baseline'] },
+      { name: 'subcommand', kind: 'enum', optional: true, values: ['on', 'map', 'baseline', 'report'] },
     ],
   },
   status: { sendable: true, args: [] },
