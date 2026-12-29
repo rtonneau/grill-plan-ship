@@ -68,11 +68,13 @@ function buildStep(sessionDir, config, entry) {
   };
   if (entry.detail) step.detail = entry.detail;
 
-  let deltas = [];
   if (entry.event === 'grill_written') {
     const { size, design } = readResume(sessionDir);
     if (size) step.size = size;
     if (design) step.design = design;
+  }
+  let deltas = [];
+  if (entry.event === 'grill_written' || entry.event === 'spec_merged') {
     deltas = readSessionDeltas(sessionDir);
   } else if (entry.event === 'spec_amended') {
     deltas = readSessionDeltas(sessionDir).filter((d) => entry.detail && d.capability === entry.detail.capability);

@@ -121,3 +121,7 @@ _Avoid_: spec dashboard, spec viewer
 **AIDB link**:
 The opt-in project setting `aidb.enabled` under which gps uses the `aidb` command as its layer to a project memory database: each session step is stored with `aidb gps record`, AIDB's event files are committed with gps's record, and the agent looks up past decisions with `aidb recall` first, in the grill, the plan and each ticket. Off by default; gps works the same without it.
 _Avoid_: AIDB integration, AIDB sync, memory mode
+
+**Spec copy**:
+What AIDB holds of the living specs of a project with the AIDB link on: one stored version for each text a requirement had. The files in `.work/specs/` are the original; gps sends all of them and AIDB stores what differs.
+_Avoid_: spec database, spec sync, spec mirror

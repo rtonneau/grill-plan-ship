@@ -7,7 +7,7 @@ const { execSync } = require('child_process');
 const { gitProject, git: fixtureGit } = require('../helpers');
 const {
   readRecentCommits, readGitStatus, commitFiles, restoreFromHead, commitExists, describeCommit,
-  commitWorkDir, commitRemainingChanges, describeWorkCommit, branchesHolding, isIgnored, GPS_WORK_PATHS,
+  aidbEventFiles, commitWorkDir, commitRemainingChanges, describeWorkCommit, branchesHolding, isIgnored, GPS_WORK_PATHS,
   failureReason, commitMessages, defaultBranch, isCleanTree, tagExists, createTag, headCommit, pushWithTags, remoteHasTag, remoteBranchAt, headSha, fetchBehind,
   commitFilesSince, commitsSince, firstParentCommitsSince, filesChangedSince, firstParentFileHistory, safeGitArgs, gitPrivatePath, pushBranch, changedTrackedFiles,
 } = require('../../skills/gps/scripts/lib/git');
@@ -443,6 +443,24 @@ for (const spelling of ['dot', 'native', 'absolute']) {
   fs.rmSync(excludes, { force: true });
   fs.rmSync(root, { recursive: true, force: true });
 }
+// aidbEventFiles: the uncommitted event and format files, only with the link on and not ignored.
+{
+  const root = gitProject('gps-aidb-events-');
+  const events = path.join(root, '.work', 'aidb', 'events');
+  fs.mkdirSync(events, { recursive: true });
+  fs.writeFileSync(path.join(events, 'e.jsonl'), '{}\n');
+  assert.deepStrictEqual(aidbEventFiles(root), [], 'link off');
+  fs.writeFileSync(path.join(root, '.work', 'gps-config.json'), '{"aidb":{"enabled":true}}\n');
+  assert.deepStrictEqual(aidbEventFiles(root), ['.work/aidb/events/e.jsonl']);
+  fs.writeFileSync(path.join(root, '.work', 'aidb', 'format'), '2\n');
+  assert.deepStrictEqual(aidbEventFiles(root), ['.work/aidb/events/e.jsonl', '.work/aidb/format']);
+  fs.writeFileSync(path.join(root, '.gitignore'), '.work/aidb/events/\n');
+  assert.deepStrictEqual(aidbEventFiles(root), ['.work/aidb/format'], 'only the ignored one is left out');
+  fs.writeFileSync(path.join(root, '.gitignore'), '.work/aidb/\n');
+  assert.deepStrictEqual(aidbEventFiles(root), [], 'ignored');
+  fs.rmSync(root, { recursive: true, force: true });
+}
+
 // commitWorkDir: .work/ in its own commit; other staged files stay staged,
 // a path the user git-ignores stays out.
 {
@@ -618,8 +636,8 @@ for (const spelling of ['dot', 'native', 'absolute']) {
   fs.rmSync(repoRoot, { recursive: true, force: true });
 }
 
-// With the AIDB link on, commitWorkDir also commits AIDB's event files, and
-// nothing else under .work/aidb/ (decision 0026).
+// With the AIDB link on, commitWorkDir also commits AIDB's event files and its
+// format file, and nothing else under .work/aidb/ (decision 0026).
 {
   const root = gitProject('gps-aidb-events-');
   const write = (rel, text) => {
@@ -629,26 +647,33 @@ for (const spelling of ['dot', 'native', 'absolute']) {
   const link = (enabled) => write('.work/gps-config.json', `${JSON.stringify({ aidb: { enabled } })}\n`);
   const staged = () => fixtureGit(root, 'diff', '--cached', '--name-only');
 
-  // Link on, no events directory: gps's own paths only.
+  // Link on, nothing from AIDB: gps's own paths only.
   link(true);
-  write('.work/aidb/format', '1\n');
   assert.deepStrictEqual(commitWorkDir(root, 'chore(gps): config').files, ['.work/gps-config.json']);
 
-  // Link off: event files stay out, staged or not.
+  // Link off: AIDB's files stay out, staged or not.
   link(false);
   write('.work/aidb/events/a.jsonl', 'a\n');
+  write('.work/aidb/format', '2\n');
   write('.work/aidb/local.db', 'db\n');
   fixtureGit(root, 'add', '.work/aidb/events/a.jsonl');
   assert.deepStrictEqual(commitWorkDir(root, 'chore(gps): off').files, ['.work/gps-config.json']);
   assert.strictEqual(staged(), '.work/aidb/events/a.jsonl');
 
-  // Link on: the events go in the same commit; format and local.db never do.
+  // Link on: events and format go in the same commit; local.db never does.
   link(true);
-  fixtureGit(root, 'add', '.work/aidb/format');
   const record = commitWorkDir(root, 'chore(gps): on');
-  assert.deepStrictEqual(record.files.sort(), ['.work/aidb/events/a.jsonl', '.work/gps-config.json']);
-  assert.strictEqual(staged(), '.work/aidb/format');
+  assert.deepStrictEqual(record.files.sort(), ['.work/aidb/events/a.jsonl', '.work/aidb/format', '.work/gps-config.json']);
+  assert.strictEqual(staged(), '');
   assert.match(fixtureGit(root, 'status', '--porcelain', '--untracked-files=all'), /\?\? \.work\/aidb\/local\.db/);
+
+  // A changed format file alone: left alone with the link off, committed with it on.
+  write('.work/aidb/format', '3\n');
+  link(false);
+  assert.deepStrictEqual(commitWorkDir(root, 'chore(gps): off again').files, ['.work/gps-config.json']);
+  assert.match(fixtureGit(root, 'status', '--porcelain'), /M \.work\/aidb\/format/);
+  link(true);
+  assert.deepStrictEqual(commitWorkDir(root, 'chore(gps): format').files.sort(), ['.work/aidb/format', '.work/gps-config.json']);
 
   // Ignored events stay out, tracked ones included.
   write('.gitignore', '.work/aidb/events/\n');

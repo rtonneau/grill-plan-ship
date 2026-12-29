@@ -483,6 +483,51 @@ const livingText = (root, capability) => fs.readFileSync(path.join(root, '.work'
   fs.writeFileSync(ticketOf(moved), dropped);
   h.json(moved, 'finish.js');
   assert.match(livingText(moved, 'auth'), /Requirement: Log in\n\nThe system SHALL lock after three bad passwords\./);
+
+  // AIDB link: after the merge the living specs are sent with the session and its renames.
+  const link = (enabled) => {
+    const project = ready();
+    const file = path.join(project, '.work', 'gps-config.json');
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf-8')), aidb: { enabled } }));
+    const log = `${project}.aidb.log`;
+    const env = { GPS_AIDB_BIN: path.join(__dirname, 'fixtures', 'aidb-stub.js'), AIDB_STUB_LOG: log };
+    const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf-8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+    const inputs = () => calls().map((c) => ({ command: c.args[1], input: JSON.parse(c.stdin) }));
+    const sends = () => inputs().filter((c) => c.command === 'record-specs').map((c) => c.input);
+    return { root: project, env, log, inputs, sends };
+  };
+
+  // A finish that stops after `spec_merged` sends again when it is run again.
+  const linked = link(true);
+  const hook = path.join(linked.root, '.git', 'hooks', 'pre-commit');
+  fs.writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  h.assertFails(h.run(linked.root, 'finish.js', [], linked.env), 1, /Session record commit failed/);
+  const [sent] = linked.sends();
+  assert.strictEqual(sent.session, id);
+  assert.deepStrictEqual(sent.specs.map((s) => [s.capability, s.renamed]), [['auth', [{ from: 'Old name', to: 'Session expiry' }]], ['cart', undefined]]);
+  assert.deepStrictEqual(sent.specs[0].requirements.map((r) => r.name), ['Sign in', 'Session expiry', 'Audit']);
+  const sequence = linked.inputs().map((c) => c.input.event || c.command);
+  assert.ok(sequence.indexOf('spec_merged') < sequence.indexOf('record-specs'), 'sent after the merge');
+  assert.deepStrictEqual(linked.inputs().find((c) => c.input.event === 'spec_merged').input.spec.map((s) => s.capability), ['auth', 'cart', 'legacy']);
+  fs.unlinkSync(hook);
+  h.ok(linked.root, 'finish.js', [], linked.env);
+  assert.deepStrictEqual(linked.sends(), [sent, sent]);
+  assert.strictEqual(specEvents(linked.root, id).filter((e) => e === 'spec_merged').length, 1);
+
+  // A failed send warns once; the finish goes on and its step is still stored.
+  const old = link(true);
+  const warned = h.ok(old.root, 'finish.js', [], { ...old.env, AIDB_STUB_NO_SPECS: '1' });
+  assert.strictEqual(warned.err.match(/Specs not stored in AIDB/g).length, 1, warned.err);
+  assert.match(warned.err, /storing specs needs aidb 0\.5\.0 or newer\. Run \/gps config --enable-aidb to send them again\./);
+  assert.match(warned.out, /Session complete/);
+  const after = old.inputs().map((c) => c.input.event || c.command);
+  assert.ok(after.indexOf('record-specs') < after.indexOf('session_finished'), after.join());
+
+  const off = link(false);
+  h.ok(off.root, 'finish.js', [], off.env);
+  assert.deepStrictEqual(off.inputs(), []);
+
+  for (const project of [linked, old, off]) fs.rmSync(project.log, { force: true });
 }
 
 {
@@ -516,6 +561,17 @@ const livingText = (root, capability) => fs.readFileSync(path.join(root, '.work'
   assert.ok(!('spec' in data));
   assert.doesNotMatch(indexOf(root), /Spec changes|spec_merged/);
   assert.strictEqual(livingText(root, 'auth'), SPEC_AUTH);
+
+  // With the AIDB link on it sends no specs at finish either.
+  const linked = specProject('gps-fin-spec-none-aidb-');
+  h.ok(linked, 'start.js', ['nodelta']);
+  specGrill(linked, 'Small');
+  const config = path.join(linked, '.work', 'gps-config.json');
+  fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(config, 'utf-8')), aidb: { enabled: true } }));
+  const log = `${linked}.aidb.log`;
+  h.ok(linked, 'finish.js', [], { GPS_AIDB_BIN: path.join(__dirname, 'fixtures', 'aidb-stub.js'), AIDB_STUB_LOG: log });
+  assert.doesNotMatch(fs.readFileSync(log, 'utf-8'), /record-specs/);
+  fs.rmSync(log);
 }
 
 h.done('finish.test.js');

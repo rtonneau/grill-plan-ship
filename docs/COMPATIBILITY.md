@@ -1,5 +1,25 @@
 # Compatibility and validation
 
+## Living specs sent to AIDB — 2026-12-29
+
+Windows 11, Node 22.14.0. AIDB built in release mode from its branch `feat/specs-in-the-database` at `d004c22` (it still prints `aidb 0.4.0`, as the version is set by the release), and the released aidb 0.4.0 of the PATH. **Live** runs drove the real gps scripts of this checkout in scratch `git clone`s of AIDB (13 capabilities) and grognon (sessions, no `.work/specs/`), with their remote removed and GitHub turned off, and `AIDB_PATH` on a scratch database for every command.
+
+| Check | Evidence and result |
+|---|---|
+| `/gps config --enable-aidb` in spec mode | **PASS (Live):** `aidb gps specs` then listed the 13 capabilities of the 13 spec folders. |
+| A session whose delta modifies one requirement, start to finish | **PASS (Live):** 8 history events, no warning. `aidb gps specs recall` showed the new text with the session. `aidb recall --path .work/specs/recall/spec.md` showed the new version in force, the earlier one as replaced by it, the design's decision, and the session's `grill_written` and `spec_merged` steps. |
+| Which steps a spec file finds | **Live:** only those that name its requirements (here `grill_written` and `spec_merged`); `ticket_done`, `session_finished` and the others are stored but not linked to it. |
+| `aidb recall --path .work/specs/<capability>`, the folder, as the `AIDB:` line says | **PASS (Live):** found the session and the new text. |
+| A second `/gps config --enable-aidb` | **PASS (Live):** `aidb recall --path .work/specs` and the 13 `aidb gps specs --json` answers were unchanged, and `git status` was clean; the same input piped to `aidb gps record-specs` answered `The specs were already stored`. |
+| The `AIDB:` line of `/gps start` | **PASS (Live):** names `.work/specs/<capability>` in the AIDB clone, not in the grognon clone. |
+| Project without `.work/specs/` (grognon clone) | **PASS (Live):** link turned on and a session started with no warning; `aidb gps specs` answered `No specs are stored for this project`; the step was stored. |
+| aidb 0.4.0 as `GPS_AIDB_BIN`, AIDB clone | **PASS (Live):** `--enable-aidb`, start and finish each warned once, `storing specs needs aidb 0.5.0 or newer`; grill, plan and ticket did not warn; all 8 events of the session were in `aidb recall`. |
+| Repo database (`aidb init --repo`), first specs stored | **PASS (Live):** AIDB moved `.work/aidb/format` from 1 to 2; the first `chore(gps)` commit holding requirement lines (the plan write) also held the format file with 2, and `git status --porcelain` was empty after `/gps finish`. |
+| Renames named at finish, a failing or missing `aidb`, link off starts no process, the baseline send and commit | **PASS (Fixture):** stub `aidb` through `GPS_AIDB_BIN`. |
+| `/gps spec baseline` against the real build | **NOT TESTED.** |
+| The agent following the `AIDB:` line at run time | **NOT TESTED.** |
+| Linux, macOS, Codex | **NOT TESTED.** |
+
 ## AIDB link — 2026-12-29
 
 Windows 11, Node 22.14.0, aidb 0.4.0 installed with `cargo install`. **Live** runs drove the real gps scripts (start, grill, plan, one ticket, finish) in throwaway git repositories under the session's scratch dir, with `AIDB_PATH` on a scratch database so the real per-user database was never touched.

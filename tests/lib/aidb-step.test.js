@@ -72,6 +72,8 @@ writeResume(resume('Standard'));
 assert.deepStrictEqual(step('grill_written'), { ...base('grill_written'), size: 'Standard', design, spec: [appearance, billing] });
 const detail = { capability: 'billing', replaced: false };
 assert.deepStrictEqual(step('spec_amended', { detail }), { ...base('spec_amended'), detail, spec: [billing] });
+// The merge step names what every delta changed, without the size and design.
+assert.deepStrictEqual(step('spec_merged'), { ...base('spec_merged'), spec: [appearance, billing] });
 assert.ok(!('spec' in step('plan_written')));
 
 fs.rmSync(tmp, { recursive: true, force: true });

@@ -5,7 +5,8 @@
  * config.js --rescan [--json]         detect GitHub again; writes only when the value is unchanged
  * config.js --rescan --apply [--json] write the newly detected value
  * config.js --enable-jev [--json]    authorize ticket transmission to TypeSafe
- * config.js --enable-aidb [--json]   link the project to aidb (must be installed)
+ * config.js --enable-aidb [--json]   link the project to aidb (must be installed);
+ *                                    with spec mode on, send it the living specs
  *
  * Also shows (read-only) changelog.enabled, release.versionFiles,
  * release.githubRelease, release.postBump, scratch.cleanupOnFinish, scratch.extraDirs, ship.autoFinish,
@@ -17,11 +18,14 @@
  */
 
 const path = require('path');
-const { main } = require('./lib/cli');
+const { main, warn } = require('./lib/cli');
 const { pinnedCodexModel } = require('./lib/host-dispatch');
 const { TICKET_MODELS } = require('./lib/ticket-model');
 const { CONFIG_FILENAME, readConfig, rescanProjectConfig, rescanJevConfig, enableJev, aidbEnabled, enableAidb, changelogSettings, releaseSettings, postBumpApproved, scratchSettings, shipSettings, reviewSettings } = require('./lib/project-config');
 const { detectAidb } = require('./lib/aidb');
+const { sendSpecs } = require('./lib/aidb-specs');
+const { isSpecMode } = require('./lib/spec-store');
+const { aidbEventFiles } = require('./lib/git');
 const { UsageError } = require('./lib/guard');
 
 const SCOPE_NOTE = 'The flag applies to sessions whose plan is not saved yet; sessions already planned keep their current mode.';
@@ -56,7 +60,16 @@ main({
   run({ options, projectRoot }) {
     if (options.apply && !options.rescan) throw new UsageError('--apply only goes with --rescan.');
     if (options['enable-jev']) enableJev(projectRoot);
-    if (options['enable-aidb']) enableAidb(projectRoot);
+    let specsSent = false;
+    let wroteEvents = false;
+    if (options['enable-aidb']) {
+      enableAidb(projectRoot);
+      if (isSpecMode(projectRoot)) {
+        const before = new Set(aidbEventFiles(projectRoot));
+        specsSent = sendSpecs(projectRoot, warn);
+        wroteEvents = aidbEventFiles(projectRoot).some((f) => !before.has(f));
+      }
+    }
     const file = path.join('.work', CONFIG_FILENAME);
     const rescanOpts = { apply: options.apply, check: !options.rescan };
     const github = rescanProjectConfig(projectRoot, rescanOpts);
@@ -71,6 +84,7 @@ main({
     // `aidb` is only probed with the link on: off means no aidb process.
     const aidb = { enabled: aidbEnabled(projectRoot) };
     if (aidb.enabled) aidb.detected = detectAidb();
+    if (options['enable-aidb']) aidb.specsSent = specsSent;
     let aidbNote = 'enable with /gps config --enable-aidb';
     if (aidb.enabled) aidbNote = aidb.detected.found ? `aidb found: ${aidb.detected.version}` : `aidb not found: ${aidb.detected.reason}`;
     const data = { github, jev, aidb, file, changelog, release, scratch, ship, review, delegation };
@@ -101,6 +115,8 @@ main({
       ...describeFlag('github', 'GitHub', file, github, { rescan: options.rescan, extraDiffers: githubExtra }),
       ...describeFlag('jev', 'Jev', file, jev, { rescan: options.rescan }),
       ...settings,
+      ...(specsSent ? ['✅ Living specs sent to AIDB.'] : []),
+      ...(wroteEvents ? ['AIDB wrote event files under .work/aidb/events; they are committed, with .work/aidb/format, in gps\'s next record commit.'] : []),
     ];
     return { text: lines.join('\n'), data };
   },
