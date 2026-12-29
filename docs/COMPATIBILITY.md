@@ -1,5 +1,21 @@
 # Compatibility and validation
 
+## AIDB link — 2026-12-29
+
+Windows 11, Node 22.14.0, aidb 0.4.0 installed with `cargo install`. **Live** runs drove the real gps scripts (start, grill, plan, one ticket, finish) in throwaway git repositories under the session's scratch dir, with `AIDB_PATH` on a scratch database so the real per-user database was never touched.
+
+| Check | Evidence and result |
+|---|---|
+| `/gps config --enable-aidb` | **PASS (Live):** wrote `aidb.enabled: true`; `/gps config` then showed `aidb found: aidb 0.4.0`. With `aidb` off the PATH it exited 1 with `aidb not found: not on the PATH` and wrote nothing. |
+| Steps stored through `aidb gps record`, per-user database | **PASS (Live):** a session of 7 history events (`session_started`, `grill_written`, `plan_started`, `plan_written`, `ticket_started`, `ticket_done`, `session_finished`) gave 7 steps and its design as one decision with topic `gps`; `aidb recall` found the decision and the steps, and the overview no longer listed the session as unfinished. |
+| No duplicate with `aidb gps import` | **PASS (Live):** run after the session, it reported `gps steps: 0, decisions from designs: 0, amended decisions: 0`, with the per-user and with the repo database. |
+| Repo database (`aidb init --repo`) | **PASS (Live):** the 7 steps and the decision went to 3 event files in `.work/aidb/events/`, each added by a `chore(gps)` commit (plan, ticket, finish); `git status --porcelain` was empty after `/gps finish` and after the import. |
+| `aidb` taken off the PATH with the link on | **PASS (Live):** the same session finished; each of the five commands that records an event exited 0 and printed once `Step not stored in AIDB: not on the PATH. Run aidb gps import to store what is missing.` |
+| The `AIDB:` line of `/gps start` | **PASS (Live):** printed on a new session with the link on. |
+| Failing and hanging `aidb`, a Size AIDB would refuse, link off starts no process | **PASS (Fixture):** stub `aidb` through `GPS_AIDB_BIN`. |
+| An agent following the `AIDB:` line, and `Bash(aidb recall *)` running without a permission prompt | **NOT TESTED:** the line is an instruction in `references/start.md` and the entry is in `allowed-tools`; `claude plugin validate .` passes with it (**Schema**). |
+| Linux, macOS, Codex | **NOT TESTED.** |
+
 ## Headless ship — 2026-11-29
 
 Windows 11, Claude Code 2.1.332, Node 22.14.0. **Live** runs used the normal Claude Code login with `haiku` (and `sonnet` for one probe), a disposable repository, and fake keys only.
