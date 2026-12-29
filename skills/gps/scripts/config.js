@@ -116,7 +116,7 @@ main({
       ...describeFlag('jev', 'Jev', file, jev, { rescan: options.rescan }),
       ...settings,
       ...(specsSent ? ['✅ Living specs sent to AIDB.'] : []),
-      ...(wroteEvents ? ['AIDB wrote event files under .work/aidb/events; they are committed with gps\'s next record commit.'] : []),
+      ...(wroteEvents ? ['AIDB wrote event files under .work/aidb/events; they are committed, with .work/aidb/format, in gps\'s next record commit.'] : []),
     ];
     return { text: lines.join('\n'), data };
   },

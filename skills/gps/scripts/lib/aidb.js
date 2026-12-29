@@ -73,9 +73,16 @@ const RECALL_LINES = {
     + 'A lookup that fails or is denied is not a blocker: carry on without it.',
 };
 
+// Added to the grill's line in spec mode.
+const SPEC_RECALL = ' For a capability the request touches, run `aidb recall --path .work/specs/<capability>` '
+  + 'for the sessions and decisions behind it.';
+
+const isSpecMode = (projectRoot) => fs.existsSync(path.join(projectRoot, '.work', 'specs'));
+
 // The phase's line with the link on, else null.
 function recallLine(projectRoot, phase) {
-  return aidbEnabled(projectRoot) ? RECALL_LINES[phase] : null;
+  if (!aidbEnabled(projectRoot)) return null;
+  return phase === 'grill' && isSpecMode(projectRoot) ? RECALL_LINES.grill + SPEC_RECALL : RECALL_LINES[phase];
 }
 
 // With the link on, pipes buildStep() to `aidb gps record` in the project
@@ -101,7 +108,7 @@ function recordStep(projectRoot, buildStep) {
 function recordSpecs(projectRoot, buildInput) {
   if (specsStopped) return null;
   try {
-    if (aidbEnabled(projectRoot) && fs.existsSync(path.join(projectRoot, '.work', 'specs'))) {
+    if (aidbEnabled(projectRoot) && isSpecMode(projectRoot)) {
       runAidb(['gps', 'record-specs'], { cwd: projectRoot, input: JSON.stringify(buildInput()) });
     }
     return null;

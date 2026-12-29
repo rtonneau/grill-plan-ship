@@ -19,3 +19,7 @@ With the link on, `commitWorkDir` also stages and commits `.work/aidb/events` (`
 
 - gps commits files another tool wrote, only in this one folder and only with the link on. That includes the decisions and notes an agent recorded with `aidb` during the session, not only gps's steps.
 - AIDB starts a new event file after each commit, so branches do not conflict.
+
+## Amendment (2026-12-29): the format file
+
+The same commits also take `.work/aidb/format` (`AIDB_FORMAT_PATH`) when it exists and is not git-ignored. AIDB raises its number when it first stores a requirement ([0027](0027-spec-files-are-the-original-aidb-holds-a-copy.md)), and event lines of the new format must be in the same commit as the number that says how to read them. Left to the user, it kept the tree dirty after finish, which blocks `/gps release`.

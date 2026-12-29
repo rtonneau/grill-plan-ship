@@ -380,12 +380,13 @@ const daysAgo = (n) => new Date(Date.now() - n * 86400000);
   };
 
   const on = project(true, true);
-  h.ok(on.root, 'start.js', ['feat'], on.env);
+  const specLine = /\nAIDB: before asking, [^\n]* for past decisions\. For a capability the request touches, run `aidb recall --path \.work\/specs\/<capability>` for the sessions and decisions behind it\.\nNext: /;
+  assert.match(h.ok(on.root, 'start.js', ['feat'], on.env).out, specLine);
   assert.deepStrictEqual(on.sends().map((c) => JSON.parse(c.stdin)), [{
     schemaVersion: 1,
     specs: [{ capability: 'auth', title: 'Auth', purpose: 'Sign in.', requirements: [{ name: 'Sign in', text: 'It SHALL.' }] }],
   }]);
-  h.ok(on.root, 'start.js', ['feat'], on.env);
+  assert.match(h.ok(on.root, 'start.js', ['feat'], on.env).out, specLine);
   assert.strictEqual(on.sends().length, 1, 'a resumed session sends nothing');
 
   // A failed send warns once; the session starts and its step is stored.

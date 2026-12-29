@@ -15,9 +15,9 @@ A **headless ship** sends the role brief, and whatever the child reads while wor
 
 ## AIDB
 
-With `aidb.enabled` (off by default, turned on by `/gps config --enable-aidb`), each event of the session history is piped to `aidb gps record` on your machine; gps sends nothing over the network for it. AIDB keeps the step in its per-user database on the machine or, for a project with a repo database, in that database's event files (`.work/aidb/events/`), which gps then commits in its `chore(gps)` commits ([decision 0026](decisions/0026-gps-commits-aidb-event-files.md)).
+With `aidb.enabled` (off by default, turned on by `/gps config --enable-aidb`), each event of the session history is piped to `aidb gps record` on your machine; gps sends nothing over the network for it. In spec mode the full text of the living specs in `.work/specs/` (each capability's title and purpose, and each requirement with its scenarios) is also piped to the local `aidb`, through `aidb gps record-specs`: at the start of a new session, at finish after a spec delta is merged, at `/gps spec baseline` and at `/gps config --enable-aidb`. AIDB keeps the step, and the specs, in its per-user database on the machine or, for a project with a repo database, in that database's event files (`.work/aidb/events/`), which gps then commits, with `.work/aidb/format`, in its `chore(gps)` commits ([decision 0026](decisions/0026-gps-commits-aidb-event-files.md)).
 
-A step holds only what the committed session history, resume and spec deltas already hold: the event, its time, phase and detail (a worktree session's `detail` includes the worktree's absolute path), and on some steps the size, the design and requirement names. `aidb`'s own answer, including its note about local folders, is not shown; only when a step cannot be stored does the warning quote the first line of its error.
+A step holds only what the committed session history, resume and spec deltas already hold: the event, its time, phase and detail (a worktree session's `detail` includes the worktree's absolute path), and on some steps the size, the design and requirement names. `aidb`'s own answer, including its note about local folders, is not shown; only when a step or the specs cannot be stored does the warning quote the first line of its error.
 
 ## Jev
 

@@ -80,6 +80,20 @@ fs.writeFileSync(file, '{}');
 assert.strictEqual(fresh().recordStep(tmp, () => assert.fail('built with the link off')), null);
 assert.ok(!fs.existsSync(log));
 
+// The grill's line names the specs in spec mode only; the other lines never do.
+{
+  const { recallLine } = fresh();
+  fs.writeFileSync(file, JSON.stringify({ aidb: { enabled: true } }));
+  const plain = recallLine(tmp, 'grill');
+  assert.doesNotMatch(plain, /specs/);
+  fs.mkdirSync(path.join(tmp, '.work', 'specs'));
+  assert.strictEqual(recallLine(tmp, 'grill'), `${plain} For a capability the request touches, run `
+    + '`aidb recall --path .work/specs/<capability>` for the sessions and decisions behind it.');
+  for (const phase of ['plan', 'ticket', 'brief']) assert.doesNotMatch(recallLine(tmp, phase), /specs/, phase);
+  fs.rmdirSync(path.join(tmp, '.work', 'specs'));
+  fs.writeFileSync(file, '{}');
+}
+
 // recordSpecs: nothing with the link off or without .work/specs/.
 const unbuilt = () => assert.fail('built with nothing to send');
 assert.strictEqual(fresh().recordSpecs(tmp, unbuilt), null);

@@ -17,7 +17,8 @@
  * A scouted seed whose slug matches the session's is consumed: printed as
  * the grill's starting context and removed from .pending-seeds.json.
  * With the AIDB link on (aidb.enabled), a new session, or a resumed one still
- * in the grill, is told to run `aidb recall` for past decisions. In spec mode
+ * in the grill, is told to run `aidb recall` for past decisions (in spec mode
+ * also for the capabilities the request touches). In spec mode
  * a new session first sends the living specs to AIDB (lib/aidb-specs.js).
  * With --worktree the session gets its own linked git worktree on a new
  * session branch (default <type>/<slug> at ../<repo>-worktrees/<session-id>),
