@@ -62,6 +62,30 @@
       "detail": {
         "tickets": 5
       }
+    },
+    {
+      "at": "2026-12-29T18:58:32.412Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/01-setting.md",
+        "03-implement/01-setting/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-setting"
+      }
+    },
+    {
+      "at": "2026-12-29T19:02:47.105Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/01-setting/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-setting",
+        "commit": "c256efd"
+      }
     }
   ],
   "start_commit": "868ed3737bdd0dee87ef8fffe7886b26bf430967",
@@ -71,5 +95,6 @@
     "base_branch": "main",
     "branch_created_at": "2026-12-29T18:58:27.793Z",
     "pr_url": null
-  }
+  },
+  "ship_mode": "delegate"
 }
