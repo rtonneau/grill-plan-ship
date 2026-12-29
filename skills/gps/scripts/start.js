@@ -45,7 +45,7 @@ const {
 } = require('./lib/git');
 const { needsSetup } = require('./lib/setup');
 const { recordEvent } = require('./lib/history');
-const { aidbEnabled } = require('./lib/aidb');
+const { recallLine } = require('./lib/aidb');
 const { GpsError, UsageError, slugify, localDate, readJson } = require('./lib/guard');
 
 // The worktree base: --base if given, else the checked-out branch, unless it is busy (an
@@ -105,12 +105,8 @@ function prepareWorktree(projectRoot, featureName, options, warn) {
   return { root: gitInfo.worktree_path, gitInfo, baseNote: base.note };
 }
 
-// The agent runs the lookup itself: choosing the words is judgment.
-const RECALL_LINE = 'AIDB: before asking, run `aidb recall <the request\'s main words>` '
-  + '(and `aidb recall --path <file>` for a file the request names) for past decisions.';
-
 // The report for an unfinished session of the same name; reads only.
-function resumeReport(sessionsDir, found, wantIssue, aidb, warn) {
+function resumeReport(sessionsDir, found, wantIssue, recall, warn) {
   const { sessionId, config } = found;
   const kind = (config && config.kind) || 'feature';
   if (wantIssue && kind !== 'issue') warn(`--issue was given, but session ${sessionId} is a feature session; its kind is kept.`);
@@ -124,11 +120,11 @@ function resumeReport(sessionsDir, found, wantIssue, aidb, warn) {
   if (tickets.total > 0) lines.push(`Tickets: ${tickets.done}/${tickets.total} done`);
   lines.push(`Last activity: ${lastActivityAt || 'unknown'}${idleDays === null ? '' : ` (idle ${idleDays} day(s))`}`,
     `Current session: ${isCurrent ? 'yes' : 'no'}`, '');
-  if (aidb && phase === 'grill') lines.push(RECALL_LINE);
+  if (recall && phase === 'grill') lines.push(recall);
   lines.push(`Next: ${suggestedNext.command} — ${suggestedNext.why}`);
   return {
     text: lines.join('\n'),
-    data: { resumable: true, sessionId, kind, phase, isCurrent, suggestedNext, tickets, lastActivityAt, idleDays, aidb },
+    data: { resumable: true, sessionId, kind, phase, isCurrent, suggestedNext, tickets, lastActivityAt, idleDays, aidb: Boolean(recall) },
   };
 }
 
@@ -144,7 +140,7 @@ main({
     // Before anything writes: an unfinished session of the same name is resumed, not duplicated.
     const sessionsDir = sessionsDirOf(projectRoot);
     const found = findUnfinishedBySlug(sessionsDir, slugify(featureName));
-    if (found) return resumeReport(sessionsDir, found, Boolean(options.issue), aidbEnabled(projectRoot), warn);
+    if (found) return resumeReport(sessionsDir, found, Boolean(options.issue), recallLine(projectRoot, 'grill'), warn);
     // Detects GitHub once; a corrupt file aborts before anything is created.
     // A worktree session needs the project config committed: every
     // worktree then shares it, and parallel branches cannot each add their own.
@@ -203,16 +199,17 @@ main({
     }
     const issueNote = options.issue && github ? ' and files the GitHub issue' : '';
     if (worktree) lines.push('', `Work in ${worktree.root} from now on: run every command and edit every file there.`);
-    const aidb = aidbEnabled(projectRoot);
+    // The agent runs the lookup itself: choosing the words is judgment.
+    const recall = recallLine(projectRoot, 'grill');
     lines.push('');
-    if (aidb) lines.push(RECALL_LINE);
+    if (recall) lines.push(recall);
     lines.push(`Next: run the grill${options.issue ? ', framed as a report (problem, reproduction, expected result)' : ''}. `
       + `Once the design is approved, /gps plan (or /gps write) saves it to ${resumePath}${issueNote}.`);
 
     return {
       text: lines.join('\n'),
       data: {
-        ...session, resumable: false, kind: options.issue ? 'issue' : 'feature', github, seed, resumePath, aidb,
+        ...session, resumable: false, kind: options.issue ? 'issue' : 'feature', github, seed, resumePath, aidb: Boolean(recall),
         worktree: worktree ? { path: worktree.root, ...worktree.gitInfo, base_note: worktree.baseNote } : null,
       },
     };

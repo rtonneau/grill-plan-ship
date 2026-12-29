@@ -56,6 +56,26 @@ function aidbEnabled(projectRoot) {
   return Boolean(config && config.aidb && config.aidb.enabled === true);
 }
 
+// What the agent is told to look up, by phase. A script prints its line only
+// while the link is on; SKILL.md says an `AIDB:` line is followed first.
+const RECALL_LINES = {
+  grill: 'AIDB: before asking, run `aidb recall <the request\'s main words>` '
+    + '(and `aidb recall --path <file>` for a file the request names) for past decisions.',
+  plan: 'AIDB: before drafting tickets, run `aidb recall --path <file>` for the files the tickets will touch '
+    + '(and `aidb recall <words>` for the design\'s main terms) for past decisions.',
+  ticket: 'AIDB: before changing a file, run `aidb recall --path <file>` for each of the ticket\'s Files to Touch '
+    + 'for past decisions about it.',
+  brief: 'AIDB: this project\'s memory is linked. For why something is as it is, look there first: run '
+    + '`aidb recall --path <file>` for the files you read or change and `aidb recall <words>` for the subject, '
+    + 'before session files or git history, and respect the decisions in force. '
+    + 'A lookup that fails or is denied is not a blocker: carry on without it.',
+};
+
+// The phase's line with the link on, else null.
+function recallLine(projectRoot, phase) {
+  return aidbEnabled(projectRoot) ? RECALL_LINES[phase] : null;
+}
+
 // With the link on, pipes buildStep() to `aidb gps record` in the project
 // root. Returns why it was not stored, else null; never throws. After a first
 // failure nothing more is sent by this process.
@@ -72,4 +92,4 @@ function recordStep(projectRoot, buildStep) {
   }
 }
 
-module.exports = { aidbCommand, detectAidb, aidbEnabled, recordStep };
+module.exports = { aidbCommand, detectAidb, aidbEnabled, recallLine, recordStep };

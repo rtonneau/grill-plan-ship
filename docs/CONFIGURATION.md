@@ -39,6 +39,8 @@ Run artifacts go to `.scratch/tests/<session-id>/`. The built-in build-tree name
 
 [AIDB](https://github.com/rtonneau/AIDB) is a local project memory for coding agents. With the link on, gps gives it each step it records in the session history (session, event, time, phase and detail) through `aidb gps record`, run in the project root. The step of a saved grill also carries the size, the design (title and Architecture & Approach) and the names of the requirements its spec deltas change; a `spec.js amend` step carries those of its capability. gps works without it.
 
+The link also makes AIDB the first place the agent looks. `/gps start`, `/gps plan` and each ticket start print an `AIDB:` line naming the `aidb recall` to run (the request's words in the grill, the files the tickets touch in the plan, the ticket's files before it is implemented), and every delegated brief (implementer, reviewers, plan checker, scout, spec mapper) carries the same rule. The agent looks there before session files or git history, and before asking you. A lookup that fails never blocks the work.
+
 ```
 /gps config --enable-aidb   # turns it on; aidb must be installed
 ```

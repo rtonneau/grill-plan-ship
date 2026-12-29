@@ -13,14 +13,17 @@ const { loadTemplate, renderTemplate } = require('./templates');
 const { commitExists } = require('./git');
 const { PAYLOAD_FILENAME } = require('./write-payload');
 const { isSpecMode, livingSpecPath, sessionDeltaPaths } = require('./spec-store');
+const { recallLine } = require('./aidb');
 
 // Ticket roles open with the ticket header, area roles with their area, others with the
-// session header; the rules every role shares follow, then the role's own brief.
+// session header; the rules every role shares follow (with the AIDB link on, the
+// lookup rule too), then the role's own brief.
 function buildPrompt(role, vars) {
   const spec = ROLES[role];
   const context = loadTemplate((spec.ticket && 'role-context.md') || (spec.noSession && 'role-area-context.md') || 'role-session-context.md');
   const text = `${context}${loadTemplate('role-rules.md')}\n${loadTemplate(`role-${role}.md`)}`;
-  return renderTemplate(text, { role, ...vars }).trimEnd();
+  const recall = recallLine(vars.projectRoot, 'brief');
+  return renderTemplate(text, { role, ...vars, aidbRule: recall ? `\n${recall}` : '' }).trimEnd();
 }
 
 // What each role does with the session's spec delta; the {{ specRule }} slot of its brief.

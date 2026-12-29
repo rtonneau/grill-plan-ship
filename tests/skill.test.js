@@ -62,6 +62,9 @@ const others = skill.split(/^---$/m)[1].split(/\r?\n/).filter((l) => /^  - /.tes
 assert.deepStrictEqual(others, ['  - Bash(aidb recall *)']);
 assert.match(skill, /write-prepare\.js \*\)\r?\n  - Bash\(aidb recall \*\)/, 'after the script entries');
 assert.match(refs.start, /`AIDB:` line.*before asking/);
+// With the link on the memory is asked first, in every phase: the router's rule, and the plan reference.
+assert.match(skill, /\*\*`AIDB:` lines\*\*.*`aidb recall`.*before reading session files or git history, and before asking the user/);
+assert.match(refs.plan, /`plan\.js`\. An `AIDB:` line: run what it names before drafting/);
 assert.match(skill, /^argument-hint: "<[a-z|]+> \[args\]"$/m);
 // The description names every command, so an explicit request triggers it, and
 // keeps ordinary coding requests out. Trigger control stays in the description:

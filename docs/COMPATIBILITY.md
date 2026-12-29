@@ -12,8 +12,9 @@ Windows 11, Node 22.14.0, aidb 0.4.0 installed with `cargo install`. **Live** ru
 | Repo database (`aidb init --repo`) | **PASS (Live):** the 7 steps and the decision went to 3 event files in `.work/aidb/events/`, each added by a `chore(gps)` commit (plan, ticket, finish); `git status --porcelain` was empty after `/gps finish` and after the import. |
 | `aidb` taken off the PATH with the link on | **PASS (Live):** the same session finished; each of the five commands that records an event exited 0 and printed once `Step not stored in AIDB: not on the PATH. Run aidb gps import to store what is missing.` |
 | The `AIDB:` line of `/gps start` | **PASS (Live):** printed on a new session with the link on. |
+| The `AIDB:` lines of `/gps plan` and of a ticket start, and the lookup rule in every role brief | **PASS (Fixture):** printed with the link on, absent with it off (`tests/dispatch-prompt.test.js`). |
 | Failing and hanging `aidb`, a Size AIDB would refuse, link off starts no process | **PASS (Fixture):** stub `aidb` through `GPS_AIDB_BIN`. |
-| An agent following the `AIDB:` line, and `Bash(aidb recall *)` running without a permission prompt | **NOT TESTED:** the line is an instruction in `references/start.md` and the entry is in `allowed-tools`; `claude plugin validate .` passes with it (**Schema**). |
+| An agent or a delegated child following an `AIDB:` line, and `Bash(aidb recall *)` running without a permission prompt | **NOT TESTED:** the lines are instructions (the router's `AIDB:` rule, the references, the briefs) and the entry is in `allowed-tools`, which may not cover a child; `claude plugin validate .` passes with it (**Schema**). |
 | Linux, macOS, Codex | **NOT TESTED.** |
 
 ## Headless ship — 2026-11-29
