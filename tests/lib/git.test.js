@@ -618,6 +618,51 @@ for (const spelling of ['dot', 'native', 'absolute']) {
   fs.rmSync(repoRoot, { recursive: true, force: true });
 }
 
+// With the AIDB link on, commitWorkDir also commits AIDB's event files, and
+// nothing else under .work/aidb/ (decision 0026).
+{
+  const root = gitProject('gps-aidb-events-');
+  const write = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  };
+  const link = (enabled) => write('.work/gps-config.json', `${JSON.stringify({ aidb: { enabled } })}\n`);
+  const staged = () => fixtureGit(root, 'diff', '--cached', '--name-only');
+
+  // Link on, no events directory: gps's own paths only.
+  link(true);
+  write('.work/aidb/format', '1\n');
+  assert.deepStrictEqual(commitWorkDir(root, 'chore(gps): config').files, ['.work/gps-config.json']);
+
+  // Link off: event files stay out, staged or not.
+  link(false);
+  write('.work/aidb/events/a.jsonl', 'a\n');
+  write('.work/aidb/local.db', 'db\n');
+  fixtureGit(root, 'add', '.work/aidb/events/a.jsonl');
+  assert.deepStrictEqual(commitWorkDir(root, 'chore(gps): off').files, ['.work/gps-config.json']);
+  assert.strictEqual(staged(), '.work/aidb/events/a.jsonl');
+
+  // Link on: the events go in the same commit; format and local.db never do.
+  link(true);
+  fixtureGit(root, 'add', '.work/aidb/format');
+  const record = commitWorkDir(root, 'chore(gps): on');
+  assert.deepStrictEqual(record.files.sort(), ['.work/aidb/events/a.jsonl', '.work/gps-config.json']);
+  assert.strictEqual(staged(), '.work/aidb/format');
+  assert.match(fixtureGit(root, 'status', '--porcelain', '--untracked-files=all'), /\?\? \.work\/aidb\/local\.db/);
+
+  // Ignored events stay out, tracked ones included.
+  write('.gitignore', '.work/aidb/events/\n');
+  write('.work/aidb/events/a.jsonl', 'changed\n');
+  write('.work/aidb/events/b.jsonl', 'b\n');
+  assert.deepStrictEqual(commitWorkDir(root, 'chore(gps): ignored').files, []);
+
+  // A broken gps-config.json is still committed, without the events.
+  write('.gitignore', '');
+  write('.work/gps-config.json', '{\n');
+  assert.deepStrictEqual(commitWorkDir(root, 'chore(gps): broken').files, ['.work/gps-config.json']);
+  fs.rmSync(root, { recursive: true, force: true });
+}
+
 // Release helpers: messages, default branch, tags and push with tags.
 {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gps-rel-'));

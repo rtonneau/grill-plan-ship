@@ -29,6 +29,7 @@ allowed-tools:
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/ticket-start.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/write-apply.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/write-prepare.js *)
+  - Bash(aidb recall *)
 ---
 
 # grill-plan-ship
@@ -65,6 +66,7 @@ Read the command's references file before acting, on every run: script flags cha
 - **`⚠️` lines** (stderr) are warnings: relay them and carry on.
 - **Exit 1** prints `❌ <what failed>` and a recovery hint; **exit 2** is a usage error. Check for partial commits or saved checkpoints before retrying; follow the hint. Report it when the same cause fails twice or needs the user.
 - **`Next:` lines** name the usual next command.
+- **`AIDB:` lines** mean the project's memory is linked (`aidb.enabled`): from then on, for past decisions and why something is as it is, run `aidb recall` as the line says before reading session files or git history, and before asking the user. A failed lookup never blocks: carry on.
 
 ## Autonomy
 

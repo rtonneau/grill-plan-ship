@@ -141,5 +141,44 @@ assert.match(lines[5], /ticket: 01-a, note: a\\\|b, \(reconstructed\)/);
 assert.match(lines[5], /\[02-plan\/tickets\/01-a\.md\]\(02-plan\/tickets\/01-a\.md\), \[03-implement\/01-a\/commit-log\.md\]/);
 assert.strictEqual(lines[lines.length - 1], '');
 
+// AIDB link on: the saved event is piped to `aidb gps record` in the project
+// root, silently; a failure warns and the event is still recorded.
+const linked = path.join(tmp, 'linked');
+const linkedSession = path.join(linked, '.work', 'sessions', '2026-12-29__linked');
+fs.mkdirSync(path.join(linkedSession, '01-grill'), { recursive: true });
+fs.writeFileSync(path.join(linked, '.work', 'gps-config.json'), JSON.stringify({ aidb: { enabled: true } }));
+fs.writeFileSync(path.join(linkedSession, '01-grill', 'resume.md'), '# S\n\nApproved.\n');
+const linkedConfigPath = path.join(linkedSession, '.session-config.json');
+const stubLog = path.join(tmp, 'aidb.log');
+process.env.GPS_AIDB_BIN = path.join(__dirname, '..', 'fixtures', 'aidb-stub.js');
+process.env.AIDB_STUB_LOG = stubLog;
+const linkedConfig = { session_id: '2026-12-29__linked', history: [] };
+const output = [];
+const { log: realLog } = console;
+console.log = console.error = (message) => output.push(String(message));
+const record = () => recordEvent(linkedConfigPath, linkedConfig, linkedSession,
+  { event: 'handoff_saved', files: ['HANDOFF.md'], detail: { note: 'x' } });
+assert.strictEqual(record(), true);
+assert.deepStrictEqual(output, [], 'nothing is printed on success');
+const sent = JSON.parse(fs.readFileSync(stubLog, 'utf-8'));
+assert.deepStrictEqual(sent.args, ['gps', 'record']);
+assert.strictEqual(fs.realpathSync(sent.cwd), fs.realpathSync(linked));
+const { at, event, phase, detail } = linkedConfig.history[0];
+assert.deepStrictEqual(JSON.parse(sent.stdin), { schemaVersion: 1, session: '2026-12-29__linked', event, at, phase, detail });
+
+fs.rmSync(stubLog);
+process.env.AIDB_STUB_FAIL = '1';
+assert.strictEqual(record(), true);
+assert.strictEqual(record(), true);
+assert.strictEqual(linkedConfig.history.length, 3);
+assert.strictEqual(output.length, 1, 'one warning');
+assert.match(output[0], /^⚠️ {2}Step not stored in AIDB: aidb stub: forced failure\. Run aidb gps import /);
+assert.strictEqual(fs.readFileSync(stubLog, 'utf-8').trim().split('\n').length, 1, 'one call');
+console.log = realLog;
+console.error = realError;
+delete process.env.AIDB_STUB_FAIL;
+delete process.env.AIDB_STUB_LOG;
+delete process.env.GPS_AIDB_BIN;
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('# history.test.js: all assertions passed');

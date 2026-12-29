@@ -340,4 +340,25 @@ const daysAgo = (n) => new Date(Date.now() - n * 86400000);
   assert.ok(!h.readConfig(empty).start_commit);
 }
 
+{
+  // AIDB link: the grill is told to run `aidb recall`, on a new session and on one resumed in the grill; off, nothing changes.
+  const env = { GPS_AIDB_BIN: path.join(__dirname, 'fixtures', 'aidb-stub.js') };
+  const line = /\nAIDB: before asking, run `aidb recall <the request's main words>` \(and `aidb recall --path <file>` for a file the request names\) for past decisions\.\nNext: /;
+  const off = h.tempProject('gps-start-aidb-off-');
+  assert.doesNotMatch(h.ok(off, 'start.js', ['feat'], env).out, /AIDB:|aidb recall/);
+  assert.doesNotMatch(h.ok(off, 'start.js', ['feat'], env).out, /AIDB:|aidb recall/);
+  assert.strictEqual(h.json(off, 'start.js', ['feat'], env).aidb, false);
+  assert.strictEqual(h.json(off, 'start.js', ['two'], env).aidb, false);
+
+  const root = h.tempProject('gps-start-aidb-on-');
+  fs.mkdirSync(path.join(root, '.work'));
+  fs.writeFileSync(path.join(root, '.work', 'gps-config.json'), JSON.stringify({ github: { enabled: false }, aidb: { enabled: true } }));
+  assert.match(h.ok(root, 'start.js', ['feat'], env).out, line);
+  assert.match(h.ok(root, 'start.js', ['feat'], env).out, line);
+  assert.strictEqual(h.json(root, 'start.js', ['feat'], env).aidb, true);
+  assert.strictEqual(h.json(root, 'start.js', ['two'], env).aidb, true);
+  h.writeGrill(root, {}, env);
+  assert.doesNotMatch(h.ok(root, 'start.js', ['two'], env).out, /aidb recall/);
+}
+
 h.done('start.test.js');

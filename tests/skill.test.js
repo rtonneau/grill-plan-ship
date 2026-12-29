@@ -57,6 +57,14 @@ assert.match(refs.config, /`review\.ticket`.*`review\.plan`.*`review\.branch`/);
 const approved = [...skill.split(/^---$/m)[1].matchAll(/^  - Bash\(node \$\{CLAUDE_SKILL_DIR\}\/scripts\/([a-z-]+\.js) \*\)$/gm)].map((m) => m[1]);
 assert.deepStrictEqual(approved, [...scripts].sort(), 'allowed-tools lists every script once, in order, and nothing else');
 assert.doesNotMatch(skill, /scripts\/\*\)/, 'no wildcard over scripts/');
+// The one non-script rule: the grill's AIDB lookup.
+const others = skill.split(/^---$/m)[1].split(/\r?\n/).filter((l) => /^  - /.test(l) && !l.includes('${CLAUDE_SKILL_DIR}/scripts/'));
+assert.deepStrictEqual(others, ['  - Bash(aidb recall *)']);
+assert.match(skill, /write-prepare\.js \*\)\r?\n  - Bash\(aidb recall \*\)/, 'after the script entries');
+assert.match(refs.start, /`AIDB:` line.*before asking/);
+// With the link on the memory is asked first, in every phase: the router's rule, and the plan reference.
+assert.match(skill, /\*\*`AIDB:` lines\*\*.*`aidb recall`.*before reading session files or git history, and before asking the user/);
+assert.match(refs.plan, /`plan\.js`\. An `AIDB:` line: run what it names before drafting/);
 assert.match(skill, /^argument-hint: "<[a-z|]+> \[args\]"$/m);
 // The description names every command, so an explicit request triggers it, and
 // keeps ordinary coding requests out. Trigger control stays in the description:
@@ -194,9 +202,9 @@ for (const [role, { agent, readOnly }] of Object.entries(ROLES)) {
   assert.match(text.slice(text.indexOf('---', 3) + 3), /brief in your prompt/, `agents/${agent}.md points at the brief`);
 }
 // The shared .work/ contract names every path gps owns (docs/WORK-DIR.md).
-const { GPS_WORK_PATHS } = require('../skills/gps/scripts/lib/git');
+const { GPS_WORK_PATHS, AIDB_EVENTS_PATH } = require('../skills/gps/scripts/lib/git');
 const workDirDoc = fs.readFileSync(path.join(repo, 'docs', 'WORK-DIR.md'), 'utf-8');
-for (const p of GPS_WORK_PATHS) assert.ok(workDirDoc.includes(`\`${p}`), `docs/WORK-DIR.md names ${p}`);
+for (const p of [...GPS_WORK_PATHS, AIDB_EVENTS_PATH]) assert.ok(workDirDoc.includes(`\`${p}`), `docs/WORK-DIR.md names ${p}`);
 assert.ok(readmeWords >= 40, 'README has at least 40 words outside code blocks');
 assert.match(fs.readFileSync(path.join(repo, 'CHANGELOG.md'), 'utf-8'), new RegExp(`^## ${version.replace(/\./g, '\\.')}( \\(\\d{4}-\\d{2}-\\d{2}\\))?$`, 'm'), 'CHANGELOG has an entry for the current version');
 

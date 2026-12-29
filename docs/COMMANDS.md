@@ -12,7 +12,7 @@ In Codex, type `$gps` and `$idea` instead of `/gps` and `/idea`.
 | `/gps spec [on\|map\|baseline\|report]` | [Living specs](WORKFLOW.md#spec-driven-development): list them, turn spec mode on, map which areas need one, baseline an existing area, or build `.work/specs/REPORT.html`: a self-contained page of every capability (requirements, scenarios, where each is traced), the spec history from git and the map's age, rebuilt and committed only when you run it |
 | `/gps status` | Every session, scouted seeds, the current phase, a saved handoff, the next command |
 | `/gps clean [id...]` | Delete old sessions or drop seeds, after showing exactly what goes |
-| `/gps config [--rescan\|--enable-jev]` | Show GitHub/Jev flags, changelog/release, review and delegation settings, rescan flags, or [turn Jev on](CONFIGURATION.md#jev-optional) |
+| `/gps config [--rescan\|--enable-jev\|--enable-aidb]` | Show GitHub/Jev/AIDB flags, changelog/release, review and delegation settings, rescan flags, [turn Jev on](CONFIGURATION.md#jev-optional), or turn the AIDB link on |
 | `/gps write` | Save the agreed grill or plan to disk (`plan`, `ship` and `auto` do it for you) |
 | `/gps plan` | Save the grill if pending, then draft tickets with model and effort hints |
 | `/gps ship [N] [--inline\|--delegate] [--headless] [--auth <subscription\|api-key>]` | Save the plan if pending, then implement every remaining ticket and chain `/gps finish` (or only ticket N); [headless](SHIP.md#headless-ship-opt-in) only on request |

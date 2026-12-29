@@ -5,6 +5,7 @@
  * config.js --rescan [--json]         detect GitHub again; writes only when the value is unchanged
  * config.js --rescan --apply [--json] write the newly detected value
  * config.js --enable-jev [--json]    authorize ticket transmission to TypeSafe
+ * config.js --enable-aidb [--json]   link the project to aidb (must be installed)
  *
  * Also shows (read-only) changelog.enabled, release.versionFiles,
  * release.githubRelease, release.postBump, scratch.cleanupOnFinish, scratch.extraDirs, ship.autoFinish,
@@ -19,7 +20,8 @@ const path = require('path');
 const { main } = require('./lib/cli');
 const { pinnedCodexModel } = require('./lib/host-dispatch');
 const { TICKET_MODELS } = require('./lib/ticket-model');
-const { CONFIG_FILENAME, readConfig, rescanProjectConfig, rescanJevConfig, enableJev, changelogSettings, releaseSettings, postBumpApproved, scratchSettings, shipSettings, reviewSettings } = require('./lib/project-config');
+const { CONFIG_FILENAME, readConfig, rescanProjectConfig, rescanJevConfig, enableJev, aidbEnabled, enableAidb, changelogSettings, releaseSettings, postBumpApproved, scratchSettings, shipSettings, reviewSettings } = require('./lib/project-config');
+const { detectAidb } = require('./lib/aidb');
 const { UsageError } = require('./lib/guard');
 
 const SCOPE_NOTE = 'The flag applies to sessions whose plan is not saved yet; sessions already planned keep their current mode.';
@@ -49,11 +51,12 @@ function describeFlag(name, label, file, result, { rescan, extraDiffers } = {}) 
 }
 
 main({
-  usage: 'config.js [--rescan [--apply]] [--enable-jev] [--json]',
-  options: { rescan: 'boolean', apply: 'boolean', 'enable-jev': 'boolean' },
+  usage: 'config.js [--rescan [--apply]] [--enable-jev] [--enable-aidb] [--json]',
+  options: { rescan: 'boolean', apply: 'boolean', 'enable-jev': 'boolean', 'enable-aidb': 'boolean' },
   run({ options, projectRoot }) {
     if (options.apply && !options.rescan) throw new UsageError('--apply only goes with --rescan.');
     if (options['enable-jev']) enableJev(projectRoot);
+    if (options['enable-aidb']) enableAidb(projectRoot);
     const file = path.join('.work', CONFIG_FILENAME);
     const rescanOpts = { apply: options.apply, check: !options.rescan };
     const github = rescanProjectConfig(projectRoot, rescanOpts);
@@ -65,8 +68,14 @@ main({
     const review = reviewSettings(projectRoot);
     const config = readConfig(projectRoot) || {};
     const delegation = config.delegation || null;
-    const data = { github, jev, file, changelog, release, scratch, ship, review, delegation };
+    // `aidb` is only probed with the link on: off means no aidb process.
+    const aidb = { enabled: aidbEnabled(projectRoot) };
+    if (aidb.enabled) aidb.detected = detectAidb();
+    let aidbNote = 'enable with /gps config --enable-aidb';
+    if (aidb.enabled) aidbNote = aidb.detected.found ? `aidb found: ${aidb.detected.version}` : `aidb not found: ${aidb.detected.reason}`;
+    const data = { github, jev, aidb, file, changelog, release, scratch, ship, review, delegation };
     const settings = [
+      `aidb.enabled = ${aidb.enabled} (${aidbNote})`,
       `jev.consent = ${Boolean(config.jev && config.jev.consent)} (authorizes complete ticket names and bodies to https://api.typesafe.ai/v1/systemone; enable with config.js --enable-jev)`,
       `changelog.enabled = ${changelog.enabled} (path ${changelog.path})`,
       `release.versionFiles = ${release.versionFiles ? release.versionFiles.join(', ') : 'not saved yet'}`,

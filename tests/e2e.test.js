@@ -14,6 +14,10 @@ const path = require('path');
 const h = require('./helpers');
 
 const root = h.gitProject('gps-e2e-');
+// Every script run below may reach the stub; this session has the AIDB link off.
+const aidbLog = `${root}.aidb.log`;
+process.env.GPS_AIDB_BIN = path.join(__dirname, 'fixtures', 'aidb-stub.js');
+process.env.AIDB_STUB_LOG = aidbLog;
 
 function expectStatus(phase, command) {
   const report = h.json(root, 'status.js');
@@ -144,6 +148,67 @@ h.ok(root, 'scout-merge.js', ['--from', 'docs/review.md', entries]);
 const seeded = h.ok(root, 'start.js', ['safe-linking']).out;
 assert.match(seeded, /"severity": "Critical"/);
 assert.match(seeded, /"sourcePath": "docs\/review\.md"/);
+
+assert.ok(!fs.existsSync(aidbLog), 'link off: no aidb process');
+
+// AIDB link on: one step per history event, in order, and the event files
+// AIDB writes for them are committed with the record.
+{
+  const linked = h.gitProject('gps-e2e-aidb-');
+  // Committed up front, so that start has nothing to add to it.
+  fs.writeFileSync(path.join(linked, '.gitignore'), '.scratch/\n');
+  h.git(linked, 'add', '.gitignore');
+  h.git(linked, 'commit', '-q', '-m', 'ignore scratch');
+  process.env.AIDB_STUB_EVENTS = '1';
+  h.ok(linked, 'config.js', ['--enable-aidb']);
+  fs.rmSync(aidbLog);
+  const stubCalls = () => fs.readFileSync(aidbLog, 'utf-8').trim().split('\n').map((line) => JSON.parse(line));
+  h.ok(linked, 'start.js', ['Linked']);
+  const dir = h.sessionDir(linked);
+  const written = h.writeGrill(linked);
+  assert.doesNotMatch(written.out + written.err, /Recorded the step|AIDB/, 'a stored step is silent');
+
+  // A failing aidb: a command that records two events warns and calls once.
+  const copy = h.tempProject('gps-e2e-aidb-fail-');
+  fs.cpSync(linked, copy, { recursive: true });
+  const copyConfig = path.join(copy, '.work', 'gps-config.json');
+  const settings = JSON.parse(fs.readFileSync(copyConfig, 'utf-8'));
+  // GitHub on, so that the plan write also creates the branch (local git only).
+  fs.writeFileSync(copyConfig, JSON.stringify({ ...settings, github: { ...settings.github, enabled: true } }));
+  h.ok(copy, 'plan.js', [], { AIDB_STUB_LOG: `${aidbLog}.plan` });
+  const prep = h.json(copy, 'write-prepare.js');
+  fs.writeFileSync(prep.payloadPath, h.planPayload(prep, [{ slug: 'one' }], { branch: 'feat/linked' }));
+  const failLog = `${aidbLog}.fail`;
+  const failed = h.ok(copy, 'write-apply.js', [], { AIDB_STUB_FAIL: '1', AIDB_STUB_LOG: failLog });
+  assert.strictEqual(failed.err.match(/Step not stored in AIDB/g).length, 1, failed.err);
+  assert.match(failed.err, /aidb stub: forced failure\. Run aidb gps import/);
+  assert.strictEqual(fs.readFileSync(failLog, 'utf-8').trim().split('\n').length, 1, 'one call');
+  assert.deepStrictEqual(h.history(copy).slice(-2).map((e) => e.event), ['branch_created', 'plan_written']);
+
+  h.writePlan(linked, ['one']);
+  h.completeTicket(linked, 1, 'one');
+  h.ok(linked, 'finish.js');
+
+  const events = JSON.parse(fs.readFileSync(path.join(dir, '.session-config.json'), 'utf-8')).history;
+  const calls = stubCalls();
+  assert.ok(calls.every((c) => c.args.join(' ') === 'gps record'));
+  const steps = calls.map((c) => JSON.parse(c.stdin));
+  const pick = ({ event, at, phase, detail }) => ({ event, at, phase, detail });
+  assert.deepStrictEqual(steps.map(pick), events.map(pick));
+  const grill = steps.find((s) => s.event === 'grill_written');
+  assert.strictEqual(grill.size, 'Standard');
+  assert.deepStrictEqual(grill.design, { title: 'Linked', reason: 'Architecture & Approach content.' });
+
+  assert.strictEqual(h.git(linked, 'status', '--porcelain', '--untracked-files=all'), '', 'finish leaves a clean tree');
+  const committed = h.git(linked, 'log', '--grep=^chore(gps)', '--diff-filter=A', '--name-only', '--format=', '--', '.work/aidb')
+    .split('\n').filter(Boolean);
+  assert.strictEqual(committed.length, steps.length, 'every event file is in a chore(gps) commit');
+  delete process.env.AIDB_STUB_EVENTS;
+
+  for (const file of [aidbLog, `${aidbLog}.plan`, failLog]) fs.rmSync(file, { force: true });
+  fs.rmSync(copy, { recursive: true, force: true });
+  fs.rmSync(linked, { recursive: true, force: true });
+}
 
 fs.rmSync(root, { recursive: true, force: true });
 h.done('e2e.test.js');

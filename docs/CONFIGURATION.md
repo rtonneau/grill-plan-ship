@@ -10,6 +10,7 @@ Settings live in `.work/gps-config.json`; `/gps config` shows them, read-only:
 
 | Key | Default | Meaning |
 |---|---|---|
+| `aidb.enabled` | `false` | link the project to a local [AIDB](https://github.com/rtonneau/AIDB); `/gps config --enable-aidb` turns it on when `aidb` is installed |
 | `changelog.enabled` | `true` | `false` skips the changelog step of `/gps finish` |
 | `changelog.path` | `CHANGELOG.md` | where `/gps release` writes the release section (the sessions' fragments wait in `.work/changelog/` until then) |
 | `release.versionFiles` | detected at the first release, then saved | the files that hold the version (e.g. `package.json`) |
@@ -33,6 +34,24 @@ Added GitHub after `/gps init`? Run `/gps config --rescan`.
 ## Scratch dirs
 
 Run artifacts go to `.scratch/tests/<session-id>/`. The built-in build-tree names are `build`, `build-*`, `build_*`, `node_modules`, `CMakeFiles`, `__pycache__`, `.venv`, `venv`, `target`, `dist`, `obj`, `.gradle` and `.cache`, plus any dir holding a `CMakeCache.txt` and any name in `scratch.extraDirs`. `/gps finish` applies `scratch.cleanupOnFinish` (default `build-artifacts`) and prints a `🧹 Scratch:` line; a removal that fails prints a `⚠️` warning with the path left behind and does not fail the finish. Keep any log or output a ticket cites outside build trees (the dispatched agent copies it to `evidence/`). `/gps clean` removes a session's scratch dir with the session, and lists orphan scratch dirs (no session dir) with their sizes, deleting them only on your yes. Reasoning: [decisions/0008-scratch-cleanup-on-finish.md](decisions/0008-scratch-cleanup-on-finish.md).
+
+## AIDB (optional)
+
+[AIDB](https://github.com/rtonneau/AIDB) is a local project memory for coding agents. With the link on, gps gives it each step it records in the session history (session, event, time, phase and detail) through `aidb gps record`, run in the project root. The step of a saved grill also carries the size, the design (title and Architecture & Approach) and the names of the requirements its spec deltas change; a `spec.js amend` step carries those of its capability. gps works without it.
+
+The link also makes AIDB the first place the agent looks. `/gps start`, `/gps plan` and each ticket start print an `AIDB:` line naming the `aidb recall` to run (the request's words in the grill, the files the tickets touch in the plan, the ticket's files before it is implemented), and every delegated brief (implementer, reviewers, plan checker, scout, spec mapper) carries the same rule. The agent looks there before session files or git history, and before asking you. A lookup that fails never blocks the work.
+
+```
+/gps config --enable-aidb   # turns it on; aidb must be installed
+```
+
+To turn it off, set `aidb.enabled` to `false` in `.work/gps-config.json`; no `aidb` process is then started. A step that cannot be stored (`aidb` missing, failing or silent for 10 s) prints a `⚠️` warning and nothing more is sent by that command, which still succeeds. To store the missing steps, run in the project root:
+
+```
+aidb gps import
+```
+
+What is stored and where: [AIDB in SECURITY.md](SECURITY.md#aidb).
 
 ## Jev (optional)
 

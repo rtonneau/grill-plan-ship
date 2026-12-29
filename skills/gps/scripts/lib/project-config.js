@@ -12,6 +12,7 @@ const path = require('path');
 const { GpsError, readJson, writeJsonAtomic } = require('./guard');
 const { diagnoseGithub } = require('./github');
 const { diagnoseJev } = require('./jev');
+const { detectAidb, aidbEnabled } = require('./aidb');
 const { CLEAN_POLICIES: SCRATCH_POLICIES } = require('./scratch-dir');
 
 const CONFIG_FILENAME = 'gps-config.json';
@@ -66,6 +67,12 @@ function validate(config, filePath) {
   }
   if (config.jev && config.jev.consent !== undefined && typeof config.jev.consent !== 'boolean') {
     throw invalid('"jev.consent" must be true or false', filePath);
+  }
+  if (config.aidb !== undefined) {
+    if (!isObject(config.aidb)) throw invalid('"aidb" must be an object', filePath);
+    if (config.aidb.enabled !== undefined && typeof config.aidb.enabled !== 'boolean') {
+      throw invalid('"aidb.enabled" must be true or false', filePath);
+    }
   }
   // The file is <projectRoot>/.work/gps-config.json.
   const projectRoot = path.dirname(path.dirname(filePath));
@@ -181,6 +188,14 @@ function enableJev(projectRoot) {
     ...config,
     jev: { ...(config.jev || {}), enabled: true, consent: true, detected_at: new Date().toISOString() },
   });
+}
+
+// Turns the AIDB link on, only when `aidb` answers; nothing leaves the machine.
+function enableAidb(projectRoot) {
+  const detected = detectAidb();
+  if (!detected.found) throw new GpsError(`aidb not found: ${detected.reason}`, 'Install aidb so it is on the PATH, then re-run.');
+  const config = ensureProjectConfig(projectRoot);
+  writeConfig(projectRoot, { ...config, aidb: { ...config.aidb, enabled: true } });
 }
 
 // Detects GitHub again and compares with the stored flag. Returns
@@ -321,6 +336,6 @@ function saveVersionFiles(projectRoot, files, source = 'detected') {
 
 module.exports = {
   CONFIG_FILENAME, readConfig, ensureProjectConfig, githubEnabled, rescanProjectConfig,
-  jevEnabled, rescanJevConfig, enableJev, changelogSettings, releaseSettings, saveVersionFiles, postBumpApproved, approvePostBump,
+  jevEnabled, rescanJevConfig, enableJev, aidbEnabled, enableAidb, changelogSettings, releaseSettings, saveVersionFiles, postBumpApproved, approvePostBump,
   scratchSettings, shipSettings, reviewSettings, allDoneNext, SCRATCH_POLICIES, REVIEW_VALUES, REVIEW_DEFAULTS,
 };

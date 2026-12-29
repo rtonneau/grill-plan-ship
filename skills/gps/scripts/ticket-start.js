@@ -23,6 +23,7 @@ const { main } = require('./lib/cli');
 const { loadTemplate, renderTemplate } = require('./lib/templates');
 const { resolveSession } = require('./lib/session-store');
 const { allDoneNext } = require('./lib/project-config');
+const { recallLine } = require('./lib/aidb');
 const { SHIP_MODES, normalizeShipMode, isTicketDone } = require('./lib/ticket-queue');
 const { findTicketByNumber, readyTickets } = require('./lib/ticket-lookup');
 const { getHistory, hasEvent, recordEvent, sessionPath } = require('./lib/history');
@@ -94,12 +95,14 @@ main({
     }
 
     const spec = fs.readFileSync(ticket.ticketPath, 'utf-8');
+    const recall = recallLine(projectRoot, 'ticket');
     const text = [
       RULE, `TICKET ${ticket.num}: ${ticket.slug} (hints: model ${ticket.model}, effort ${ticket.effort})`, RULE, '', spec.trimEnd(), '', RULE,
       `Ticket: ${ticket.ticketPath}`,
       `Log file: ${ticket.commitLogPath}${logExisted ? '  (existing log kept — resume from it)' : ''}`,
       `Scratch dir: ${scratchDir}  (all build/run/test output goes here; prefix files with ${ticket.num}-)`,
       RULE,
+      ...(recall ? [recall] : []),
       `Next: implement it, run its Verification Step, fill the log's Local Test Result, Review Notes and Blockers sections, `
         + `then ticket-complete.js ${Number(ticket.num)} --message "<commit message>" --file <path>... (or ticket-block.js ${Number(ticket.num)} --reason "<why>").`,
     ].join('\n');

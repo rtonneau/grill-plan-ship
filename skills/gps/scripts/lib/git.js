@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { writeJsonAtomic } = require('./guard');
+const { aidbEnabled } = require('./aidb');
 
 const DEFAULT_MAX_COMMITS = 10;
 const BRANCH_TYPES = ['feat', 'fix', 'refactor', 'docs', 'chore', 'perf', 'test'];
@@ -527,26 +528,43 @@ function publicationBlock(projectRoot, marker = gitPrivatePath(projectRoot, UNRE
 // keeps out of the rest (docs/WORK-DIR.md).
 const GPS_WORK_PATHS = ['.work/gps-config.json', '.work/GLOSSARY.md', '.work/adr', '.work/specs', '.work/sessions', '.work/changelog'];
 
+// AIDB's event files: not a gps path (gps never writes there), committed with
+// the record only while the project's AIDB link is on (decision 0026).
+const AIDB_EVENTS_PATH = '.work/aidb/events';
+
+// An unreadable gps-config.json means no link: the commit must not fail on it.
+function linkedToAidb(projectRoot) {
+  try {
+    return aidbEnabled(projectRoot);
+  } catch (_err) {
+    return false;
+  }
+}
+
 // Commits gps's record (GPS_WORK_PATHS: sessions, glossary, ADRs, project
 // config, changelog fragments) as its own commit; anything else that is staged stays staged, and
 // other skills' files in .work/ stay out. The session pointer (.current-session),
 // the seeds file and the write payloads are committed with the rest; only a
-// path the user's own .gitignore covers stays out.
+// path the user's own .gitignore covers stays out. With the AIDB link on,
+// AIDB_EVENTS_PATH goes in too when it exists and is not ignored.
 // Never throws: { ok: true, sha, files, skipped } (sha null: nothing to
 // commit; skipped: why nothing was tried) or { ok: false, reason, commands }.
 function commitWorkDir(projectRoot, message) {
   const none = (skipped) => ({ ok: true, sha: null, files: [], skipped });
   if (!isWorkTree(projectRoot)) return none('not a git repository');
   if (!fs.existsSync(path.join(projectRoot, '.work'))) return none(null);
-  const ignored = ignoredPaths(projectRoot, ['.work/', ...GPS_WORK_PATHS]);
+  const events = linkedToAidb(projectRoot) && fs.existsSync(path.join(projectRoot, AIDB_EVENTS_PATH))
+    ? [AIDB_EVENTS_PATH] : [];
+  const candidates = [...GPS_WORK_PATHS, ...events];
+  const ignored = ignoredPaths(projectRoot, ['.work/', ...candidates]);
   if (ignored.has('.work/')) return none('.work/ is git-ignored');
   // git add fails on a path that is neither on disk nor tracked, and `add -A`
   // on an ignored one: a tracked path the user ignores only gets `add -u`.
-  const tracked = trackedPaths(projectRoot, GPS_WORK_PATHS);
+  const tracked = trackedPaths(projectRoot, candidates);
   const updateOnly = GPS_WORK_PATHS.filter((p) => tracked.has(p) && ignored.has(p));
-  const addAll = GPS_WORK_PATHS.filter((p) => !ignored.has(p)
+  const addAll = candidates.filter((p) => !ignored.has(p)
     && (tracked.has(p) || fs.existsSync(path.join(projectRoot, p))));
-  const paths = GPS_WORK_PATHS.filter((p) => addAll.includes(p) || updateOnly.includes(p));
+  const paths = candidates.filter((p) => addAll.includes(p) || updateOnly.includes(p));
   if (paths.length === 0) return none(null);
   const commands = [`git add -- ${paths.join(' ')}`, `git commit -m ${quote(message)} -- ${paths.join(' ')}`];
   try {
@@ -851,6 +869,7 @@ module.exports = {
   isIgnored,
   commitRemainingChanges,
   GPS_WORK_PATHS,
+  AIDB_EVENTS_PATH,
   commitWorkDir,
   describeWorkCommit,
   commitFiles,

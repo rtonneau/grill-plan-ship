@@ -117,3 +117,7 @@ _Avoid_: known gap, untestable scenario
 **Spec report**:
 The committed, self-contained page `.work/specs/REPORT.html` built by `/gps spec report`: each Capability's requirements, scenarios and traces, the spec history from git, the Spec map's age and open sessions' spec deltas. Rebuilt only on demand; it shows the spec commit it was built at.
 _Avoid_: spec dashboard, spec viewer
+
+**AIDB link**:
+The opt-in project setting `aidb.enabled` under which gps uses the `aidb` command as its layer to a project memory database: each session step is stored with `aidb gps record`, AIDB's event files are committed with gps's record, and the agent looks up past decisions with `aidb recall` first, in the grill, the plan and each ticket. Off by default; gps works the same without it.
+_Avoid_: AIDB integration, AIDB sync, memory mode

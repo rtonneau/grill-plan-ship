@@ -271,4 +271,26 @@ h.assertFails(h.run(root, 'dispatch-prompt.js', ['1']), 1, /already Done/);
   assert.match(h.json(r, 'dispatch-prompt.js', ['--role', 'spec-mapper', '--area', 'cli']).call.prompt, /- login: .*spec\.md/);
 }
 
+// AIDB link: plan.js, ticket-start.js and every brief name the lookup to run first; off, none does.
+{
+  assert.doesNotMatch(reviewer.call.prompt, /AIDB|aidb recall/, 'link off: no lookup in a brief');
+  const env = { GPS_AIDB_BIN: path.join(__dirname, 'fixtures', 'aidb-stub.js') };
+  const r = h.gitProject('gps-dispatch-aidb-');
+  h.ok(r, 'start.js', ['linked']);
+  h.writeGrill(r);
+  const file = path.join(r, '.work', 'gps-config.json');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf-8')), aidb: { enabled: true } }));
+  assert.match(h.ok(r, 'plan.js', [], env).out,
+    /\nPlan check: \w+\nAIDB: before drafting tickets, run `aidb recall --path <file>` for the files the tickets will touch .*\nNext: /);
+  const prep = h.json(r, 'write-prepare.js', [], env);
+  fs.writeFileSync(prep.payloadPath, h.planPayload(prep, [{ slug: 'one' }]));
+  h.ok(r, 'write-apply.js', [], env);
+  assert.match(h.ok(r, 'ticket-start.js', ['1'], env).out,
+    /\nAIDB: before changing a file, run `aidb recall --path <file>` for each of the ticket's Files to Touch .*\nNext: implement it/);
+  const rule = /another shell, tool or agent\.\nAIDB: this project's memory is linked\. .*`aidb recall --path <file>`.*not a blocker: carry on without it\.\n/;
+  assert.match(h.json(r, 'dispatch-prompt.js', ['1'], env).call.prompt, rule, 'implementer');
+  assert.match(h.json(r, 'dispatch-prompt.js', ['1', '--role', 'reviewer', '--base', h.git(r, 'rev-parse', 'HEAD')], env).call.prompt, rule, 'reviewer');
+  assert.match(h.json(r, 'dispatch-prompt.js', ['--role', 'scout', '--area', 'cli'], env).call.prompt, rule, 'a role without a session');
+  fs.rmSync(r, { recursive: true, force: true });
+}
 h.done('dispatch-prompt.test.js');
