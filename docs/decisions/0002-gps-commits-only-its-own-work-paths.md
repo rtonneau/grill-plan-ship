@@ -2,6 +2,8 @@
 
 _Recorded 2026-10-05, version 2.5.0._
 
+Amended by [0026](0026-gps-commits-aidb-event-files.md): with the AIDB link on, gps also commits AIDB's event files.
+
 ## Context
 
 Other skills want to keep their files in a project's `.work/`, next to gps's sessions. Until 2.4.0, `commitWorkDir` (`skills/gps/scripts/lib/git.js`) ran `git add -A -- .work`. That put every file under `.work/` into gps's `chore(gps)` commits: at the plan write, after each ticket and at `/gps finish`. Another skill's half-written state ended up in gps's record, and the other skill couldn't decide when to commit it.

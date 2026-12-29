@@ -151,9 +151,15 @@ assert.match(seeded, /"sourcePath": "docs\/review\.md"/);
 
 assert.ok(!fs.existsSync(aidbLog), 'link off: no aidb process');
 
-// AIDB link on: one step per history event, in order.
+// AIDB link on: one step per history event, in order, and the event files
+// AIDB writes for them are committed with the record.
 {
   const linked = h.gitProject('gps-e2e-aidb-');
+  // Committed up front, so that start has nothing to add to it.
+  fs.writeFileSync(path.join(linked, '.gitignore'), '.scratch/\n');
+  h.git(linked, 'add', '.gitignore');
+  h.git(linked, 'commit', '-q', '-m', 'ignore scratch');
+  process.env.AIDB_STUB_EVENTS = '1';
   h.ok(linked, 'config.js', ['--enable-aidb']);
   fs.rmSync(aidbLog);
   const stubCalls = () => fs.readFileSync(aidbLog, 'utf-8').trim().split('\n').map((line) => JSON.parse(line));
@@ -192,6 +198,12 @@ assert.ok(!fs.existsSync(aidbLog), 'link off: no aidb process');
   const grill = steps.find((s) => s.event === 'grill_written');
   assert.strictEqual(grill.size, 'Standard');
   assert.deepStrictEqual(grill.design, { title: 'Linked', reason: 'Architecture & Approach content.' });
+
+  assert.strictEqual(h.git(linked, 'status', '--porcelain', '--untracked-files=all'), '', 'finish leaves a clean tree');
+  const committed = h.git(linked, 'log', '--grep=^chore(gps)', '--diff-filter=A', '--name-only', '--format=', '--', '.work/aidb')
+    .split('\n').filter(Boolean);
+  assert.strictEqual(committed.length, steps.length, 'every event file is in a chore(gps) commit');
+  delete process.env.AIDB_STUB_EVENTS;
 
   for (const file of [aidbLog, `${aidbLog}.plan`, failLog]) fs.rmSync(file, { force: true });
   fs.rmSync(copy, { recursive: true, force: true });

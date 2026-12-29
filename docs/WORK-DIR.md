@@ -17,13 +17,15 @@ Your skill may read these, but never write, move or delete them.
 | `.work/sessions/` | the whole tree: session directories, `.current-session`, `.pending-seeds.json*`, `scout-reports/` and every file inside a session |
 | `.work/changelog/` | one changelog fragment per finished session (`<session-id>.md`), written by `/gps finish` and merged into the CHANGELOG, then deleted, by `/gps release` |
 
+One more path is committed by gps but not owned by it: with the AIDB link on (`aidb.enabled`, set by `/gps config --enable-aidb`), its `chore(gps)` commits also take `.work/aidb/events`, the event files AIDB writes, when that folder exists and is not git-ignored. gps never writes there, and never stages anything else under `.work/aidb/` (decision 0026).
+
 ## Your skill's space
 
 Write only inside `.work/<skill-name>/`, using a name that is not one of the paths above. Put nothing else at the top level of `.work/`, and nothing inside `.work/sessions/`.
 
 ## What gps promises
 
-- gps never commits, edits or deletes anything outside the paths it owns. Its `chore(gps)` commits contain only those paths, even when your files are staged.
+- gps never commits, edits or deletes anything outside the paths it owns. Its `chore(gps)` commits contain only those paths, even when your files are staged. One exception: with the AIDB link on, they also commit `.work/aidb/events` (never edited or deleted by gps).
 - `/gps clean` deletes only session directories (folders under `.work/sessions/` that hold a `.session-config.json`) and entries of `.pending-seeds.json`.
 - gps's git checks leave out all of `.work/`. Your uncommitted files there never make a ticket or `/gps finish` fail. One exception: if a tracked file of yours is modified, and differs on the base branch, `/gps finish` can't switch back to that branch. It then stays on the session branch and says so.
 
