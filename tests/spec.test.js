@@ -1,7 +1,8 @@
-// tests/spec.test.js: spec.js list, on, validate, coverage and baseline.
+// tests/spec.test.js: spec.js list, on, validate, coverage, baseline, map and report.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const h = require('./helpers');
 
 const SPEC = (title, scenario = 'Valid login') => `# ${title}
@@ -51,9 +52,25 @@ const payload = (root, text) => {
   assert.strictEqual(data.capabilities[0].requirements, 1);
   assert.deepStrictEqual(data.capabilities[0].scenarios, [{ name: 'Valid login', traced: true }, { name: 'Bad password', traced: false }]);
   const text = h.ok(root, 'spec.js').out;
-  assert.match(text, /- auth: 1 requirements, 2 scenarios/);
+  assert.match(text, /- auth: 1 requirements, 2 scenarios \(1 traced, 0 trace gap, 1 untraced\)/);
   assert.match(text, /traced: Valid login/);
   assert.match(text, /untraced: Bad password/);
+
+  // trace gaps: an untraced scenario with an entry is a gap; a traced or unknown one is warned by validate.
+  assert.strictEqual(h.ok(root, 'spec.js', ['validate']).err, '');
+  write(root, '.work/specs/TRACE-GAPS.md', '- auth/Bad password — window — a screenshot\r\n- auth/Valid login — lab — a bench\r\n- auth/Gone — lab — nothing\r\n');
+  assert.deepStrictEqual(h.json(root, 'spec.js').capabilities[0].scenarios, [
+    { name: 'Valid login', traced: true },
+    { name: 'Bad password', traced: false, gap: { reason: 'window', evidence: 'a screenshot' } },
+  ]);
+  const gapText = h.ok(root, 'spec.js').out;
+  assert.match(gapText, /2 scenarios \(1 traced, 1 trace gap, 0 untraced\)/);
+  assert.match(gapText, /trace gap: Bad password/);
+  const warned = h.ok(root, 'spec.js', ['validate']);
+  assert.match(warned.err, /"auth\/Valid login" is traced now/);
+  assert.match(warned.err, /"auth\/Gone" names no scenario/);
+  assert.doesNotMatch(warned.err, /Bad password/);
+  fs.rmSync(path.join(root, '.work', 'specs', 'TRACE-GAPS.md'));
 
   // validate: clean, then a broken living spec exits 1 with the errors.
   assert.match(h.ok(root, 'spec.js', ['validate']).out, /1 living spec valid/);
@@ -276,6 +293,128 @@ const payload = (root, text) => {
   const empty = h.gitProject('gps-spec-map-empty-');
   h.ok(empty, 'spec.js', ['on']);
   assert.match(h.ok(empty, 'spec.js').out, /Next: \/gps spec map/);
+}
+
+// report: capabilities in full with traces, the map, the spec history and open sessions.
+{
+  const root = h.gitProject('gps-spec-report-');
+  h.assertFails(h.run(root, 'spec.js', ['report']), 1, /Spec mode is off[\s\S]*\/gps spec on/);
+  h.assertFails(h.run(root, 'spec.js', ['report', 'extra']), 2, /takes no argument/);
+
+  const specOf = (title, requirements) => `# ${title}\n\n## Purpose\n\n${title} purpose.\n\n## Requirements\n\n${requirements.map(([name, scenarios]) => (
+    `### Requirement: ${name}\nThe system SHALL ${name.toLowerCase()}.\n\n${scenarios.map((s) => `#### Scenario: ${s}\n- WHEN w\n- THEN t\n`).join('\n')}`)).join('\n')}`;
+  const commitSpec = (capability, text, subject) => {
+    write(root, `.work/specs/${capability}/spec.md`, text);
+    h.git(root, 'add', `.work/specs/${capability}/spec.md`);
+    h.git(root, 'commit', '-q', '-m', subject);
+  };
+  const auth = [['Sign in', ['Valid login', 'Valid login twice']]];
+  h.ok(root, 'spec.js', ['on']);
+  h.ok(root, 'spec.js', ['baseline', '--from', payload(root, `--- spec: auth ---\n${specOf('Auth', auth)}`)]);
+  h.ok(root, 'spec.js', ['baseline', '--from', payload(root, `--- spec: billing ---\n${specOf('Billing', [['Charge', ['Card ok']], ['Refund', ['Refund ok']]])}`)]);
+  commitSpec('auth', specOf('Auth', [...auth, ['Lockout', ['Locked out']]]), 'feat: x (#12)');
+  const entries = path.join(h.tempProject(), 'entries.json');
+  const row = (slug, status) => ({ slug, status, strength: 'Strong', purpose: `${slug} | purpose`, files: [`src/${slug}`, 'lib'], requirements: 1 });
+  fs.writeFileSync(entries, JSON.stringify({ direction: null, rows: [row('auth', 'specced'), row('billing', 'specced'), row('shipping', 'unspecced')] }));
+  h.ok(root, 'spec.js', ['map', '--from', entries]);
+  commitSpec('billing', specOf('Billing', [['Charge', ['Card ok']], ['Refund money', ['Refund ok']]]), 'chore(gps): finish 2026-01-01__y');
+  // one scenario name is a prefix of the other: each gets only its own marks.
+  write(root, 'tests/auth.test.js', '// scenario: auth/Valid login twice\nx\n// scenario: auth/Valid login */\n// scenario: auth/Valid login extra words\n');
+  h.git(root, 'add', 'tests/auth.test.js');
+  h.git(root, 'commit', '-q', '-m', 'test: traces');
+  write(root, '.work/specs/TRACE-GAPS.md', '- billing/Card ok — window — a screenshot\n');
+
+  const data = h.json(root, 'spec.js', ['report']);
+  assert.deepStrictEqual(data.history.map((e) => [e.kind, e.label, e.pr]), [
+    ['baseline', 'auth', null], ['baseline', 'billing', null], ['change', 'feat: x (#12)', 12], ['session', 'y', null],
+  ]);
+  assert.deepStrictEqual(data.history.map((e) => e.requirements), [{ auth: 1 }, { auth: 1, billing: 2 }, { auth: 2, billing: 2 }, { auth: 2, billing: 2 }]);
+  assert.deepStrictEqual(data.history.map((e) => e.changes), [
+    { auth: { added: ['Sign in'], removed: [] } },
+    { billing: { added: ['Charge', 'Refund'], removed: [] } },
+    { auth: { added: ['Lockout'], removed: [] } },
+    { billing: { added: ['Refund money'], removed: ['Refund'] } },
+  ]);
+  const last = data.history[3];
+  assert.deepStrictEqual(data.specCommit, { sha: last.sha, date: last.date });
+  assert.strictEqual(h.git(root, 'log', '-1', '--format=%h', '--', '.work/specs/billing/spec.md'), last.sha);
+  assert.match(last.date, /^\d{4}-\d\d-\d\d$/);
+
+  assert.strictEqual(data.map.commitsSince, 2);
+  assert.strictEqual(data.map.specCommitsSince, 1); // the billing finish came after the map
+  assert.match(data.map.sha, /^[0-9a-f]{40}$/);
+  assert.deepStrictEqual(data.map.rows.map((r) => r.slug), ['shipping', 'auth', 'billing']); // the saved order
+  assert.deepStrictEqual(data.unspecced, [{
+    slug: 'shipping', status: 'unspecced', strength: 'Strong', purpose: 'shipping | purpose', files: ['src/shipping', 'lib'], requirements: 1,
+    gap: null, next: '/gps spec baseline shipping (src/shipping, lib)',
+  }]);
+
+  const [authCap, billingCap] = data.capabilities;
+  assert.deepStrictEqual([authCap.name, authCap.title, authCap.purpose, authCap.map.slug], ['auth', 'Auth', 'Auth purpose.', 'auth']);
+  assert.deepStrictEqual([authCap.changedSinceMap, billingCap.changedSinceMap], [false, true]);
+  assert.strictEqual(authCap.requirements[0].statement, 'The system SHALL sign in.');
+  assert.deepStrictEqual(authCap.requirements[0].scenarios, [
+    { name: 'Valid login', steps: ['WHEN w', 'THEN t'], traced: true, traces: ['tests/auth.test.js:3'], gap: null },
+    { name: 'Valid login twice', steps: ['WHEN w', 'THEN t'], traced: true, traces: ['tests/auth.test.js:1'], gap: null },
+  ]);
+  assert.deepStrictEqual(authCap.requirements[1].scenarios[0], { name: 'Locked out', steps: ['WHEN w', 'THEN t'], traced: false, traces: [], gap: null });
+  assert.deepStrictEqual(billingCap.requirements[0].scenarios[0].gap, { reason: 'window', evidence: 'a screenshot' });
+  assert.deepStrictEqual(data.openSessions, []);
+  assert.match(h.ok(root, 'spec.js', ['report']).out, /Spec report: 2 capabilities, 5 scenarios \(2 traced, 1 trace gap, 2 untraced\)[\s\S]*History: 4 spec commits/);
+
+  // the report's own commit leaves commitsSince alone; an open session lists its delta counts.
+  write(root, '.work/specs/REPORT.html', '<html></html>\n');
+  h.git(root, 'add', '.work/specs/REPORT.html');
+  h.git(root, 'commit', '-q', '-m', 'chore(gps): spec report');
+  assert.strictEqual(h.json(root, 'spec.js', ['report']).map.commitsSince, 2);
+  h.ok(root, 'start.js', ['open-one']);
+  write(h.sessionDir(root), '01-grill/spec/auth.md', '## REMOVED Requirements\n\n### Requirement: Lockout\nNo longer needed.\n');
+  assert.deepStrictEqual(h.json(root, 'spec.js', ['report']).openSessions, [{
+    id: path.basename(h.sessionDir(root)), phase: 'grill', deltas: [{ name: 'auth', added: 0, modified: 0, removed: 1, renamed: 0 }],
+  }]);
+  // an unspecced map row that has a living spec since is no longer unspecced.
+  h.ok(root, 'spec.js', ['baseline', '--from', payload(root, `--- spec: shipping ---\n${specOf('Shipping', [['Ship', ['Sent']]])}`)]);
+  assert.deepStrictEqual(h.json(root, 'spec.js', ['report']).unspecced, []);
+}
+
+// report page: REPORT.html written and committed alone, the injected data round-trips,
+// a "</script>" in a spec stays inside the data, the inline script compiles, a second run changes nothing.
+{
+  const root = h.gitProject('gps-spec-report-page-');
+  h.ok(root, 'spec.js', ['on']);
+  const purpose = 'Closes </script><!-- early and keeps `code` and $& as text.';
+  h.ok(root, 'spec.js', ['baseline', '--from', payload(root, `--- spec: auth ---\n${SPEC('Auth').replace('Let people sign in.', () => purpose)}`)]);
+  write(root, 'staged.txt', 'x\n');
+  h.git(root, 'add', 'staged.txt');
+  const before = h.git(root, 'rev-list', '--count', 'HEAD');
+
+  const written = h.ok(root, 'spec.js', ['report']).out;
+  assert.match(written, /Report written and committed \([0-9a-f]{7}\): \.work\/specs\/REPORT\.html\nNext: [^\n]+\n?$/);
+  assert.strictEqual(h.git(root, 'rev-list', '--count', 'HEAD'), String(Number(before) + 1));
+  assert.strictEqual(h.git(root, 'log', '-1', '--format=%s'), 'chore(gps): spec report');
+  assert.strictEqual(h.git(root, 'show', '--name-only', '--format=', 'HEAD'), '.work/specs/REPORT.html');
+  assert.strictEqual(h.git(root, 'diff', '--cached', '--name-only'), 'staged.txt', 'the staged file stays staged, uncommitted');
+
+  const html = fs.readFileSync(path.join(root, '.work', 'specs', 'REPORT.html'), 'utf-8');
+  assert.strictEqual(html.split('</script>').length, 2, 'one closing script tag: the page\'s own');
+  assert.ok(!html.includes('<!-- early'));
+  assert.ok(!html.includes(path.basename(root)), 'no absolute path');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.doesNotThrow(() => new vm.Script(script));
+  const injected = JSON.parse(script.match(/const D = (.*);\n/)[1]);
+  assert.strictEqual(injected.capabilities[0].purpose, purpose);
+
+  // a second run: the same bytes, nothing written or committed, exit 0.
+  const again = h.json(root, 'spec.js', ['report']);
+  const { path: rel, unchanged, commit, ...pageData } = again;
+  assert.deepStrictEqual([rel, unchanged, commit], ['.work/specs/REPORT.html', true, null]);
+  assert.deepStrictEqual(injected, pageData);
+  assert.match(h.ok(root, 'spec.js', ['report']).out, /Report unchanged: \.work\/specs\/REPORT\.html[^\n]*\nNext: /);
+  assert.strictEqual(h.git(root, 'rev-list', '--count', 'HEAD'), String(Number(before) + 1));
+  assert.strictEqual(fs.readFileSync(path.join(root, '.work', 'specs', 'REPORT.html'), 'utf-8'), html);
+  // a CRLF checkout of the same page (autocrlf) is unchanged too.
+  fs.writeFileSync(path.join(root, '.work', 'specs', 'REPORT.html'), html.replace(/\n/g, '\r\n'));
+  assert.strictEqual(h.json(root, 'spec.js', ['report']).unchanged, true);
 }
 
 console.log('spec.test.js: all assertions passed');

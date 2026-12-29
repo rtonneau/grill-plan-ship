@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Living specs</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --fb-bg: #ffffff; --fb-fg: #1b1b1f; --fb-mut: #6b6b76; --fb-bd: #dedee3; --fb-card: #ffffff;
+    --fb-c1: #2f6fde; --fb-ok: #1f8a4c; --fb-warn: #b7791f; --fb-info: #2b7bb9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fb-bg: #16161a; --fb-fg: #e7e7ec; --fb-mut: #9a9aa6; --fb-bd: #34343c; --fb-card: #1e1e24;
+      --fb-c1: #6b9cf0; --fb-ok: #4cc27f; --fb-warn: #e0a548; --fb-info: #5aa8e0;
+    }
+  }
+  :root {
+    --bg: var(--background, var(--fb-bg));
+    --fg: var(--foreground, var(--fb-fg));
+    --mut: var(--muted-foreground, var(--fb-mut));
+    --bd: var(--border, var(--fb-bd));
+    --cd: var(--card, var(--fb-card));
+    --c1: var(--chart-1, var(--fb-c1));
+    --ok: var(--success, var(--fb-ok));
+    --warn: var(--warning, var(--fb-warn));
+    --info: var(--info, var(--fb-info));
+    --rad: var(--radius, 8px);
+  }
+  body { margin: 0; padding: 20px; background: var(--bg); font-family: var(--font-sans, system-ui, sans-serif); color: var(--fg); font-size: 14px; }
+  .wrap { display: flex; flex-direction: column; gap: 22px; max-width: 1100px; margin: 0 auto; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  .head h1 { font-size: 18px; margin: 0; }
+  .meta { color: var(--mut); font-size: 12px; }
+  .stale { color: var(--warn); }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .kpi { border: 1px solid var(--bd); border-radius: var(--rad); padding: 10px 12px; background: var(--cd); }
+  .kpi b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .kpi span { color: var(--mut); font-size: 12px; }
+  h2 { font-size: 14px; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h2 small { font-weight: 400; color: var(--mut); font-size: 12px; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--mut); margin-bottom: 8px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 18px; height: 6px; border-radius: 3px; vertical-align: middle; margin-right: 4px; background: var(--c1); }
+  .tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tile { border: 1px solid var(--bd); border-radius: var(--rad); padding: 10px 12px; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 5px; background: var(--cd); min-width: 0; color: var(--fg); font: inherit; text-align: left; }
+  button.tile { cursor: pointer; }
+  button.tile:hover, button.tile:focus-visible { outline: 2px solid var(--ring, var(--c1)); outline-offset: 1px; }
+  .tile[aria-current="true"] { outline: 2px solid var(--c1); outline-offset: 1px; }
+  .tile.unspecced { border-style: dashed; background: transparent; }
+  .tile.partial { border-color: var(--warn); }
+  .tile .name { font-weight: 600; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile .nums { color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; border-radius: 3px; background: color-mix(in oklab, var(--c1) 18%, transparent); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--c1); border-radius: 3px; }
+  .badge { font-size: 11px; line-height: 1.35; }
+  .badge.partial { color: var(--warn); }
+  .badge.mut { color: var(--mut); }
+  .badge.new { color: var(--info); }
+  .spark { display: block; }
+  .hint { color: var(--mut); font-size: 12px; margin-top: 8px; }
+  .chartbox { position: relative; }
+  svg text { fill: var(--mut); font-size: 11px; }
+  svg .pt:focus { outline: none; }
+  svg .pt:focus-visible + .ring, svg .pt:hover + .ring { stroke: var(--c1); }
+  .tip { position: absolute; pointer-events: none; background: var(--popover, var(--cd)); color: var(--popover-foreground, var(--fg)); border: 1px solid var(--bd); border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15); display: none; max-width: 320px; z-index: 2; }
+  .flight { border: 1px solid var(--bd); border-radius: var(--rad); padding: 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+  .mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; }
+  details > summary { cursor: pointer; }
+  .tv > summary { color: var(--mut); font-size: 13px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--bd); vertical-align: top; }
+  th { color: var(--mut); font-weight: 500; }
+  td.n, th.n { text-align: right; }
+  a { color: var(--c1); }
+  #detail { border: 1px solid var(--bd); border-radius: var(--rad); padding: 16px; display: none; flex-direction: column; gap: 14px; scroll-margin-top: 8px; background: var(--cd); }
+  #detail.on { display: flex; }
+  .dh { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .dh h3 { margin: 0; font-size: 16px; }
+  .dh .sub { color: var(--mut); font-size: 12px; margin-top: 2px; }
+  .x { border: 1px solid var(--bd); background: transparent; color: var(--fg); border-radius: 6px; padding: 2px 8px; cursor: pointer; font: inherit; font-size: 12px; }
+  .purpose { margin: 0; line-height: 1.5; }
+  .note { font-size: 12.5px; border-left: 3px solid var(--warn); padding: 4px 10px; line-height: 1.45; }
+  .note.info { border-left-color: var(--info); }
+  .files { font-size: 12px; color: var(--mut); }
+  .dsec h4 { margin: 0 0 6px; font-size: 13px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .dsec h4 small { font-weight: 400; color: var(--mut); }
+  .hist { list-style: none; margin: 0; padding: 0; font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; }
+  .hist li { display: grid; grid-template-columns: 82px 1fr; gap: 8px; }
+  .hist .d { color: var(--mut); font-variant-numeric: tabular-nums; }
+  .add { color: var(--ok); } .rem { color: var(--warn); }
+  .req { border-top: 1px solid var(--bd); }
+  .req > summary { list-style: none; padding: 8px 0; display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+  .req > summary::-webkit-details-marker { display: none; }
+  .req > summary::before { content: '\25B8'; color: var(--mut); margin-right: 6px; }
+  .req[open] > summary::before { content: '\25BE'; }
+  .req > summary .t { flex: 1; font-weight: 600; }
+  .req > summary .c { color: var(--mut); font-size: 12px; white-space: nowrap; }
+  .stmt { margin: 0 0 8px 16px; line-height: 1.5; font-size: 13px; }
+  code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; background: var(--code-background, color-mix(in oklab, var(--fg) 8%, transparent)); padding: 0 3px; border-radius: 3px; }
+  .scs { margin: 0 0 10px 16px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+  .sc > details > summary { font-size: 12.5px; list-style: none; display: flex; gap: 8px; }
+  .sc > details > summary::-webkit-details-marker { display: none; }
+  .tr { width: 14px; flex: none; text-align: center; }
+  .tr.ok { color: var(--ok); } .tr.gp { color: var(--warn); } .tr.no { color: var(--mut); }
+  .steps { margin: 4px 0 6px 22px; font-size: 12.5px; line-height: 1.5; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; }
+  .steps b { font-size: 10.5px; color: var(--mut); font-weight: 600; letter-spacing: .03em; padding-top: 2px; }
+  .at { grid-column: 1 / -1; color: var(--mut); font-size: 11.5px; }
+  .find { border: 1px solid var(--bd); background: transparent; color: var(--fg); border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 12px; width: 220px; }
+  mark { background: color-mix(in oklab, var(--warn) 35%, transparent); color: inherit; border-radius: 2px; }
+  @media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, 1fr); } body { padding: 12px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>Living specs</h1>
+    <div class="meta" id="meta"></div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+
+  <section aria-labelledby="h-cov">
+    <h2 id="h-cov">Coverage <small>tile width follows requirements · bar = traced scenarios · line = requirements over the spec history</small></h2>
+    <div class="legend">
+      <span><i></i>traced share</span>
+      <span class="badge partial">&#9680; partial in the map</span>
+      <span class="badge new">&#10022; specced after the map, or not in it</span>
+      <span class="badge mut">&#9675; unspecced map row (dashed)</span>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="hint">Select a capability to read its spec.</div>
+  </section>
+
+  <section id="detail" aria-live="polite"></section>
+
+  <section aria-labelledby="h-evo">
+    <h2 id="h-evo">Evolution <small id="evoNote"></small></h2>
+    <div class="chartbox" id="evo"><div class="tip" id="tip" role="tooltip"></div></div>
+  </section>
+
+  <section aria-labelledby="h-flight">
+    <h2 id="h-flight">In flight <small>open sessions and their spec deltas</small></h2>
+    <div class="flight" id="flight"></div>
+  </section>
+
+  <details class="tv">
+    <summary>Table view</summary>
+    <table id="tbl"></table>
+  </details>
+</div>
+
+<script>
+(() => {
+  const D = /*DATA*/null;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const md = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+  // Per capability: counts and its map status.
+  const caps = D.capabilities.map((c) => {
+    const scenarios = c.requirements.flatMap((r) => r.scenarios);
+    return {
+      ...c,
+      req: c.requirements.length,
+      sc: scenarios.length,
+      tr: scenarios.filter((s) => s.traced).length,
+      gaps: scenarios.filter((s) => !s.traced && s.gap).length,
+      status: c.map ? c.map.status : null,
+    };
+  });
+  const capNames = new Set(caps.map((c) => c.name));
+  const unspecced = D.unspecced.filter((r) => !capNames.has(r.slug));
+  // History with the total requirements and each capability's count change.
+  const E = D.history.map((e, i) => {
+    const before = i ? D.history[i - 1].requirements : {};
+    const delta = {};
+    for (const name of Object.keys(e.changes)) delta[name] = (e.requirements[name] || 0) - (before[name] || 0);
+    return { ...e, total: Object.values(e.requirements).reduce((a, b) => a + b, 0), delta };
+  });
+  const mapIndex = D.map && D.map.specCommitsSince !== null ? E.length - D.map.specCommitsSince : null;
+
+  // Header and figures.
+  let meta = D.specCommit ? `specs at <span class="mono">${esc(D.specCommit.sha)}</span> (${esc(D.specCommit.date)})` : 'no spec commit yet';
+  if (D.map) {
+    const age = D.map.commitsSince === null ? 'its commit is not on this branch'
+      : D.map.commitsSince === 0 ? 'current' : `<span class="stale">&#9888; ${plural(D.map.commitsSince, 'commit')} since</span>`;
+    meta += ` · spec map of ${esc(D.map.date)} · ${age}`;
+  } else meta += ' · no spec map';
+  $('meta').innerHTML = meta;
+  const tot = caps.reduce((a, c) => ({ req: a.req + c.req, sc: a.sc + c.sc, tr: a.tr + c.tr, gaps: a.gaps + c.gaps }), { req: 0, sc: 0, tr: 0, gaps: 0 });
+  $('kpis').innerHTML = [
+    [caps.length, 'capabilities'], [tot.req, 'requirements'], [tot.sc, 'scenarios'],
+    [`${pct(tot.tr, tot.sc)}%`, `scenarios traced by a test${tot.gaps ? ` · ${plural(tot.gaps, 'trace gap')}` : ''}`],
+  ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
+
+  // Tiles.
+  const maxHist = Math.max(1, ...E.flatMap((e) => Object.values(e.requirements)));
+  function spark(vals) {
+    if (vals.length === 0) return '';
+    const w = 100, h = 18;
+    const y = (v) => h - 1 - (v / maxHist) * (h - 2);
+    let pts = `0,${y(vals[0])}`;
+    if (vals.length === 1) pts += ` ${w},${y(vals[0])}`;
+    vals.forEach((v, i) => { if (i) { const x = (i / (vals.length - 1)) * w; pts += ` ${x},${y(vals[i - 1])} ${x},${y(v)}`; } });
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" width="100%" height="${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--c1)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+  function mapBadge(c) {
+    if (c.status === 'partial') return `<span class="badge partial" title="${esc(c.map.gap)}">&#9680; partial${c.changedSinceMap ? ' · spec changed since the map' : ''}</span>`;
+    if (c.status === 'unspecced') return '<span class="badge new">&#10022; specced after the map</span>';
+    if (!c.map && D.map) return '<span class="badge new">&#10022; not in the map</span>';
+    return '';
+  }
+  const tiles = $('tiles');
+  [...caps].sort((a, b) => b.req - a.req || (a.name < b.name ? -1 : 1)).forEach((c) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = `tile${c.status === 'partial' ? ' partial' : ''}`;
+    el.dataset.cap = c.name;
+    el.style.flex = `${c.req} 1 ${110 + c.req * 6}px`;
+    el.innerHTML = `<span class="name" title="${esc(c.title)}">${esc(c.name)}</span>`
+      + `<span class="nums">${c.req} req · ${c.sc} scen. · ${pct(c.tr, c.sc)}% traced${c.gaps ? ` · ${plural(c.gaps, 'gap')}` : ''}</span>`
+      + `<span class="bar" title="${c.tr} of ${c.sc} scenarios traced"><i style="width:${pct(c.tr, c.sc)}%"></i></span>`
+      + spark(E.map((e) => e.requirements[c.name] || 0)) + mapBadge(c);
+    el.addEventListener('click', () => { location.hash = c.name; });
+    tiles.appendChild(el);
+  });
+  unspecced.forEach((r) => {
+    const el = document.createElement('div');
+    el.className = 'tile unspecced';
+    el.style.flex = `${r.requirements} 1 ${110 + r.requirements * 6}px`;
+    el.innerHTML = `<span class="name">${esc(r.slug)}</span><span class="nums">~${r.requirements} req (map estimate)</span><span class="badge mut">&#9675; unspecced · ${md(r.purpose)}</span>`;
+    tiles.appendChild(el);
+  });
+
+  // Evolution: one step per spec commit, x by commit order.
+  const box = $('evo'), tip = $('tip');
+  $('evoNote').textContent = E.length ? `total requirements; one step per commit that changed a living spec (${E[0].date} to ${E[E.length - 1].date})` : '';
+  const changeText = (e) => Object.keys(e.changes).map((k) => {
+    const d = e.delta[k], ch = e.changes[k];
+    const names = ch.added.length || ch.removed.length ? ` (+${ch.added.length} −${ch.removed.length})` : ' (wording)';
+    return `<b class="mono">${esc(k)}</b> ${d > 0 ? '+' : ''}${d}${names}`;
+  }).join(', ');
+  function drawChart() {
+    box.querySelectorAll('svg, .legend').forEach((n) => n.remove());
+    if (E.length === 0) { box.insertAdjacentHTML('afterbegin', '<svg width="0" height="0"></svg><div class="legend">No commit has changed a living spec yet.</div>'); return; }
+    const W = Math.max(box.clientWidth || 700, 320), H = 220, ml = 36, mr = 20, mt = 24, mb = 26;
+    const yMax = Math.max(1, ...E.map((e) => e.total));
+    const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((s) => Math.ceil(yMax / s) <= 5) || 1000;
+    const yTop = Math.ceil(yMax / step) * step;
+    const xs = (i) => ml + (E.length > 1 ? i / (E.length - 1) : 0.5) * (W - ml - mr);
+    const ys = (v) => mt + (1 - v / yTop) * (H - mt - mb);
+    let line = `M${xs(0)},${ys(E[0].total)}`;
+    E.forEach((e, i) => { if (i) line += ` H${xs(i)} V${ys(e.total)}`; });
+    let svg = `<svg width="${W}" height="${H}" role="img" aria-label="Total requirements after each spec commit">`;
+    for (let v = 0; v <= yTop; v += step) svg += `<line x1="${ml}" x2="${W - mr}" y1="${ys(v)}" y2="${ys(v)}" stroke="var(--bd)"/><text x="${ml - 6}" y="${ys(v) + 4}" text-anchor="end">${v}</text>`;
+    let lastDay = null;
+    E.forEach((e, i) => {
+      if (e.date === lastDay) return;
+      lastDay = e.date;
+      svg += `<text x="${xs(i)}" y="${H - 8}" text-anchor="${xs(i) > W - 60 ? 'end' : 'start'}">${esc(e.date.slice(5))}</text><line x1="${xs(i)}" x2="${xs(i)}" y1="${H - mb}" y2="${H - mb + 4}" stroke="var(--mut)"/>`;
+    });
+    if (mapIndex !== null) {
+      const x = mapIndex <= 0 ? xs(0) - 10 : mapIndex >= E.length ? xs(E.length - 1) + 10 : (xs(mapIndex - 1) + xs(mapIndex)) / 2;
+      const left = x > W / 2;
+      svg += `<line x1="${x}" x2="${x}" y1="${mt - 10}" y2="${H - mb}" stroke="var(--mut)" stroke-dasharray="3 3"/><text x="${left ? x - 4 : x + 4}" y="${mt - 2}" text-anchor="${left ? 'end' : 'start'}">spec map ${esc(D.map.date)}</text>`;
+    }
+    svg += `<path d="${line} V${ys(0)} H${xs(0)} Z" fill="color-mix(in oklab, var(--c1) 12%, transparent)"/>`;
+    svg += `<path d="${line}" fill="none" stroke="var(--c1)" stroke-width="2"/>`;
+    E.forEach((e, i) => {
+      const hollow = e.kind === 'baseline';
+      svg += `<circle cx="${xs(i)}" cy="${ys(e.total)}" r="${hollow ? 3.5 : 5}" fill="${hollow ? 'var(--bg)' : 'var(--c1)'}" stroke="${hollow ? 'var(--c1)' : 'var(--bg)'}" stroke-width="2"/>`;
+      svg += `<circle class="pt" data-i="${i}" tabindex="0" role="img" aria-label="${esc(`${e.date} ${e.sha} ${e.label}: ${e.total} requirements`)}" cx="${xs(i)}" cy="${ys(e.total)}" r="12" fill="transparent"/><circle class="ring" cx="${xs(i)}" cy="${ys(e.total)}" r="8" fill="none" stroke="transparent" stroke-width="1.5" pointer-events="none"/>`;
+    });
+    const last = E[E.length - 1];
+    svg += `<text x="${xs(E.length - 1) - 8}" y="${ys(last.total) - 10}" text-anchor="end" style="fill:var(--fg)">${last.total}</text></svg>`;
+    box.insertAdjacentHTML('afterbegin', svg);
+    box.insertAdjacentHTML('beforeend', '<div class="legend" style="margin-top:4px"><span>&#9675; baseline (existing code described)</span><span>&#9679; session, PR or edit that changed a spec</span><span>┆ spec map commit</span></div>');
+    const show = (c) => {
+      const e = E[+c.dataset.i];
+      tip.innerHTML = `${esc(e.date)} · <span class="mono">${esc(e.sha)}</span>${e.pr ? ` · PR #${e.pr}` : ''}<br>${e.kind === 'baseline' ? 'baseline ' : ''}${esc(e.label)}<br>${changeText(e)}<br>total ${plural(e.total, 'requirement')}`;
+      tip.style.display = 'block';
+      const x = +c.getAttribute('cx'), y = +c.getAttribute('cy');
+      tip.style.left = `${Math.max(0, Math.min(x + 10, W - tip.offsetWidth - 4))}px`;
+      tip.style.top = `${y + 14}px`;
+    };
+    const hide = () => { tip.style.display = 'none'; };
+    box.querySelectorAll('circle.pt').forEach((c) => {
+      c.addEventListener('mouseenter', () => show(c));
+      c.addEventListener('focus', () => show(c));
+      c.addEventListener('mouseleave', hide);
+      c.addEventListener('blur', hide);
+    });
+  }
+  drawChart();
+  let lastWidth = box.clientWidth;
+  window.addEventListener('resize', () => { if (box.clientWidth !== lastWidth) { lastWidth = box.clientWidth; drawChart(); } });
+
+  // In flight.
+  const deltaText = (d) => `<span class="mono">${esc(d.name)}</span> +${d.added} ~${d.modified} −${d.removed}${d.renamed ? ` ↻${d.renamed}` : ''}`;
+  $('flight').innerHTML = D.openSessions.length === 0
+    ? '<span class="badge mut" style="font-size:13px">No open session.</span>'
+    : D.openSessions.map((s) => `<div><span class="mono">${esc(s.id)}</span> · ${esc(s.phase)} · ${s.deltas.length ? `delta: ${s.deltas.map(deltaText).join(', ')}` : 'no spec delta'}</div>`).join('');
+
+  // Detail view.
+  const STEP_RE = /^\**(GIVEN|WHEN|THEN|AND|BUT)\**:?\s+([\s\S]*)$/;
+  const reRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function openCap(name, scroll = true) {
+    const c = caps.find((x) => x.name === name);
+    const panel = $('detail');
+    document.querySelectorAll('.tile[aria-current]').forEach((t) => t.removeAttribute('aria-current'));
+    if (!c) { panel.classList.remove('on'); panel.innerHTML = ''; return; }
+    const tile = [...document.querySelectorAll('.tile[data-cap]')].find((t) => t.dataset.cap === name);
+    if (tile) tile.setAttribute('aria-current', 'true');
+    let h = `<div class="dh"><div><h3>${esc(c.title || c.name)}</h3><div class="sub mono">${esc(c.name)} · ${plural(c.req, 'requirement')} · ${plural(c.sc, 'scenario')} · ${pct(c.tr, c.sc)}% traced</div></div><button type="button" class="x" id="dclose">Close &#10005;</button></div>`;
+    if (c.purpose) h += `<p class="purpose">${md(c.purpose)}</p>`;
+    if (c.map) {
+      if (c.status === 'partial') h += `<div class="note"><b>Map gap (${esc(D.map.date)})</b>${c.changedSinceMap ? ' · the spec changed since; run <code>/gps spec map</code> to check it' : ''}<br>${md(c.map.gap)}</div>`;
+      else if (c.status === 'unspecced') h += `<div class="note info">Unspecced in the map of ${esc(D.map.date)}; specced since.</div>`;
+      h += `<div class="files">Code (from the map, ${esc(c.map.strength)}): ${c.map.files.map((f) => `<code>${esc(f)}</code>`).join(' ')}</div>`;
+    } else if (D.map) h += `<div class="note info">Not in the spec map of ${esc(D.map.date)}.</div>`;
+    const hist = E.filter((e) => e.changes[c.name]);
+    h += `<div class="dsec"><h4>History <small>${plural(hist.length, 'commit')}</small></h4><ul class="hist">`;
+    hist.slice().reverse().forEach((e) => {
+      const ch = e.changes[c.name];
+      const parts = [...ch.added.map((r) => `<span class="add">+ ${esc(r)}</span>`), ...ch.removed.map((r) => `<span class="rem">− ${esc(r)}</span>`)];
+      if (!parts.length) parts.push('<span class="badge mut">wording changed</span>');
+      const shown = parts.length > 4 ? `${parts.slice(0, 3).join('<br>')}<details><summary class="badge mut">and ${parts.length - 3} more</summary>${parts.slice(3).join('<br>')}</details>` : parts.join('<br>');
+      h += `<li><span class="d">${esc(e.date)}</span><span><span class="mono">${esc(e.sha)}</span> ${e.kind === 'baseline' ? 'baseline' : esc(e.label)}${e.pr && !e.label.includes(`#${e.pr}`) ? ` (#${e.pr})` : ''}<br>${shown}</span></li>`;
+    });
+    h += '</ul></div>';
+    h += '<div class="dsec"><h4>Requirements <input class="find" id="dfind" type="search" placeholder="Filter requirements and scenarios" aria-label="Filter requirements and scenarios"></h4><div id="dreqs"></div></div>';
+    panel.innerHTML = h;
+    panel.classList.add('on');
+    $('dclose').addEventListener('click', () => { location.hash = ''; });
+    const renderReqs = (q) => {
+      const ql = q.trim().toLowerCase();
+      // shortcut: the highlight skips HTML entities, so a query holding & < > " ' filters but is not marked.
+      const re = ql && new RegExp(`(${reRegex(ql)})`, 'gi');
+      const hl = (t) => (re ? md(t).replace(/(<[^>]+>|&[#a-z0-9]+;)|([^<&]+)/gi, (m, tag, txt) => tag || txt.replace(re, '<mark>$1</mark>')) : md(t));
+      const hit = (t) => !ql || t.toLowerCase().includes(ql);
+      let out = '';
+      c.requirements.forEach((r) => {
+        const reqHit = hit(`${r.name} ${r.statement}`);
+        const scs = r.scenarios.filter((x) => reqHit || hit(`${x.name} ${x.steps.join(' ')}`));
+        if (!scs.length && !reqHit) return;
+        const traced = r.scenarios.filter((x) => x.traced).length;
+        out += `<details class="req"${ql || !out ? ' open' : ''}><summary><span class="t">${hl(r.name)}</span><span class="c">${plural(r.scenarios.length, 'scenario')} · ${traced === r.scenarios.length ? '&#10003; all traced' : `${traced} traced`}</span></summary><p class="stmt">${hl(r.statement)}</p><ul class="scs">`;
+        scs.forEach((x) => {
+          const state = x.traced ? '<span class="tr ok" title="traced">&#10003;</span>'
+            : x.gap ? `<span class="tr gp" title="trace gap: ${esc(x.gap.reason)}">&#9680;</span>` : '<span class="tr no" title="not traced">&#9675;</span>';
+          const steps = x.steps.map((s) => { const m = s.match(STEP_RE); return `<b>${m ? m[1] : ''}</b><span>${hl(m ? m[2] : s)}</span>`; }).join('');
+          const where = x.traced ? `traced at ${x.traces.map((a) => `<code>${esc(a)}</code>`).join(', ')}`
+            : x.gap ? `trace gap (${esc(x.gap.reason)}): ${md(x.gap.evidence)}` : 'not traced by any test';
+          out += `<li class="sc"><details${ql ? ' open' : ''}><summary>${state}<span>${hl(x.name)}</span></summary><div class="steps">${steps}<span class="at">${where}</span></div></details></li>`;
+        });
+        out += '</ul></details>';
+      });
+      $('dreqs').innerHTML = out || '<div class="hint">Nothing matches.</div>';
+    };
+    renderReqs('');
+    $('dfind').addEventListener('input', (ev) => renderReqs(ev.target.value));
+    if (scroll) panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  const fromHash = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } };
+  window.addEventListener('hashchange', () => openCap(fromHash()));
+  if (fromHash()) openCap(fromHash(), false);
+
+  // Table view.
+  let t = '<tr><th>Capability</th><th>Map</th><th class="n">Requirements</th><th class="n">Scenarios</th><th class="n">Traced</th><th class="n">Trace gaps</th></tr>';
+  [...caps].sort((a, b) => (a.name < b.name ? -1 : 1)).forEach((c) => {
+    t += `<tr><td class="mono"><a href="#${esc(c.name)}">${esc(c.name)}</a></td><td>${c.status === 'unspecced' ? 'specced after the map' : esc(c.status || (D.map ? 'not in the map' : '–'))}</td><td class="n">${c.req}</td><td class="n">${c.sc}</td><td class="n">${pct(c.tr, c.sc)}%</td><td class="n">${c.gaps}</td></tr>`;
+  });
+  unspecced.forEach((r) => { t += `<tr><td class="mono">${esc(r.slug)}</td><td>unspecced</td><td class="n">~${r.requirements}</td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr>`; });
+  t += '<tr><th>Commit</th><th>Change</th><th class="n">Total</th><th colspan="3">Requirements changed</th></tr>';
+  E.forEach((e) => {
+    t += `<tr><td class="mono">${esc(e.date)} ${esc(e.sha)}</td><td>${e.kind === 'baseline' ? 'baseline ' : ''}${esc(e.label)}${e.pr && !e.label.includes(`#${e.pr}`) ? ` (#${e.pr})` : ''}</td><td class="n">${e.total}</td><td colspan="3">${changeText(e)}</td></tr>`;
+  });
+  $('tbl').innerHTML = t;
+})();
+</script>
+</body>
+</html>

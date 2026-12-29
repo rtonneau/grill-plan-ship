@@ -348,12 +348,77 @@ function commitFilesSince(projectRoot, days) {
   return out ? out.split('\0').slice(1).map(lines) : [];
 }
 
-// Number of commits in `sha..HEAD` that change something other than `exceptPath`
-// (a project-relative file); null when `sha` is not a commit of this repository.
-function commitsSince(projectRoot, sha, exceptPath) {
+// Number of commits in `sha..HEAD` that change something other than the
+// `exceptPaths` (project-relative files); null when `sha` is not a commit of this repository.
+function commitsSince(projectRoot, sha, ...exceptPaths) {
   if (!/^[0-9a-f]{7,40}$/.test(sha)) return null;
-  const out = tryGit(projectRoot, ['rev-list', '--count', `${sha}..HEAD`, ...(exceptPath ? ['--', '.', `:(exclude,literal)${exceptPath}`] : [])]);
+  const pathspec = exceptPaths.length > 0 ? ['--', '.', ...exceptPaths.map((p) => `:(exclude,literal)${p}`)] : [];
+  const out = tryGit(projectRoot, ['rev-list', '--count', `${sha}..HEAD`, ...pathspec]);
   return out === null ? null : Number(out);
+}
+
+// Number of first-parent commits in `sha..HEAD` that change a file matching
+// `pathspecs`; null when `sha` is not a commit of this repository.
+function firstParentCommitsSince(projectRoot, sha, pathspecs) {
+  if (!/^[0-9a-f]{7,40}$/.test(sha)) return null;
+  const out = tryGit(projectRoot, ['rev-list', '--count', '--first-parent', `${sha}..HEAD`, '--', ...pathspecs]);
+  return out === null ? null : Number(out);
+}
+
+// Project-relative files matching `pathspecs` that differ between `sha` and
+// HEAD; null when `sha` is not a commit of this repository.
+function filesChangedSince(projectRoot, sha, pathspecs) {
+  if (!/^[0-9a-f]{7,40}$/.test(sha)) return null;
+  const out = tryGit(projectRoot, ['diff', '--name-only', '--relative', '--no-renames', '-z', sha, 'HEAD', '--', ...pathspecs]);
+  return out === null ? null : nulList(out);
+}
+
+const FULL_CONTEXT = 100000000;
+
+// The checked-out branch's first-parent history of the files matching
+// `pathspecs`, oldest first, read with one git process: [{ sha, short, date,
+// subject, files: [{ path, before, after }] }]. A merge is diffed against its
+// first parent; before/after are the whole file (null when it is absent on
+// that side), taken from a diff whose context covers the file. [] on any error.
+function firstParentFileHistory(projectRoot, pathspecs) {
+  let output;
+  try {
+    output = execFileSync('git', safeGitArgs(projectRoot, [
+      '-c', 'core.quotepath=off', 'log', '--first-parent', '--diff-merges=first-parent', '--reverse', '-p', `-U${FULL_CONTEXT}`,
+      '--no-color', '--no-ext-diff', '--no-textconv', '--no-renames', '--relative', '--src-prefix=a/', '--dst-prefix=b/',
+      '--format=%x00%H%x1f%h%x1f%cs%x1f%s', '--', ...pathspecs,
+    ]), { cwd: projectRoot, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 });
+  } catch (_err) {
+    return [];
+  }
+  return output.split('\0').slice(1).map((record) => {
+    const [header, ...rest] = record.split('\n');
+    const [sha, short, date, subject] = header.split('\x1f');
+    const files = [];
+    let file = null;
+    for (const raw of rest) {
+      if (raw.startsWith('diff --git ')) {
+        // "diff --git a/<path> b/<path>": the same path twice (no renames).
+        const pair = raw.slice('diff --git '.length);
+        file = { path: pair.slice(2, (pair.length - 1) / 2), before: [], after: [], hunk: false };
+        files.push(file);
+      } else if (!file) {
+        continue;
+      } else if (!file.hunk) {
+        if (raw.startsWith('new file mode')) file.before = null;
+        else if (raw.startsWith('deleted file mode')) file.after = null;
+        else if (raw.startsWith('@@')) file.hunk = true;
+      } else if (raw.startsWith(' ') || raw.startsWith('-') || raw.startsWith('+')) {
+        file.sides = [raw[0] !== '+' && file.before, raw[0] !== '-' && file.after].filter(Boolean);
+        for (const side of file.sides) side.push(`${raw.slice(1)}\n`);
+      } else if (raw.startsWith('\\')) {
+        // "\ No newline at end of file" about the line before it
+        for (const side of file.sides || []) side.push(side.pop().slice(0, -1));
+      }
+    }
+    const text = (lines) => (lines ? lines.join('') : null);
+    return { sha, short, date, subject, files: files.map((f) => ({ path: f.path, before: text(f.before), after: text(f.after) })) };
+  });
 }
 
 // True when `relPath` has changes git would commit: modified, staged or
@@ -779,6 +844,9 @@ module.exports = {
   trackedFiles,
   commitFilesSince,
   commitsSince,
+  firstParentCommitsSince,
+  filesChangedSince,
+  firstParentFileHistory,
   pathHasChanges,
   isIgnored,
   commitRemainingChanges,

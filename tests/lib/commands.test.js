@@ -23,7 +23,7 @@ for (const [name, spec] of Object.entries(COMMANDS)) {
   if (spec.sendable) assert.ok(spec.args.every((a) => a.kind !== 'path'), `${name} takes no path`);
 }
 
-assert.deepStrictEqual(COMMANDS.spec.args[0].values, ['on', 'map', 'baseline']);
+assert.deepStrictEqual(COMMANDS.spec.args[0].values, ['on', 'map', 'baseline', 'report']);
 
 assert.strictEqual(commandSpec('ship'), COMMANDS.ship);
 assert.strictEqual(commandSpec('bogus'), null);

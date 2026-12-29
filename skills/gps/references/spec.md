@@ -1,9 +1,10 @@
-# /gps spec [on|map|baseline]
+# /gps spec [on|map|baseline|report]
 
 **When:** the project keeps living specs (what the system SHALL do, in OpenSpec syntax) under `.work/specs/`, or you want it to. Spec mode is on once that folder exists; sessions then carry a spec delta, and finish merges it.
 
-- `/gps spec`: `spec.js`, relay it (capabilities, scenario counts, traced or untraced). `spec.js validate` checks the files, `validate --session` the session's delta too, `spec.js coverage` which tickets name each delta scenario.
+- `/gps spec`: `spec.js`, relay it (capabilities, scenario counts: traced, trace gap or untraced). `spec.js validate` checks the files, `validate --session` the session's delta too, `spec.js coverage` which tickets name each delta scenario.
 - `/gps spec on`: `spec.js on`, relay it.
+- `/gps spec report`: `spec.js report`, relay it. It writes and commits `.work/specs/REPORT.html`, a page of the living specs, their traces, history and map age, only when run; give the user its path.
 - `/gps spec map [direction]`: find which areas deserve a living spec. Write nothing in the code.
   1. `spec.js map` prints signals (capabilities, file, test and churn counts per directory, pending seeds and Ideas). They are your input; do not relay them.
   2. Start from the living specs, checking each against the code, then look for uncovered areas, toward the direction. For a codebase too large for one context, split it into areas and run `dispatch-prompt.js --role spec-mapper --area "<area>" [--direction "<d>"] --host <claude|codex> --json` per area, spawn each call following `notes` and `lifecycle`, wait for every final result, then merge and dedupe.
@@ -17,6 +18,6 @@
   4. On yes: `spec.js baseline --from .scratch/spec-baseline.md`. It validates, refuses a capability that already has a living spec, writes `.work/specs/<capability>/spec.md` and commits only those files. If it lists errors, fix the payload and run it again.
 - A capability that already has a living spec changes only through a session's spec delta, never through baseline. `spec.js amend <capability> --from <file>` replaces (or adds) the session's delta for it (delta syntax, one capability, no marker line) before the session finishes.
 
-A scenario is traced when a tracked file (usually a test) contains `scenario: <capability>/<scenario name>`.
+A scenario is traced when a tracked file (usually a test) contains `scenario: <capability>/<scenario name>`. One no test can trace on purpose goes in `.work/specs/TRACE-GAPS.md` as `- <capability>/<scenario> — <reason> — <evidence>` (reason: one lowercase word); `validate` warns on stale entries.
 
 **Examples:** `/gps spec` · `/gps spec on` · `/gps spec map` · `/gps spec baseline the export module`
