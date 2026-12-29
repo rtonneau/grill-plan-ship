@@ -1,0 +1,75 @@
+{
+  "session_id": "2026-12-29__link-aidb-config-option",
+  "feature_name": "link aidb config option",
+  "scratch_dir": ".scratch/tests/2026-12-29__link-aidb-config-option",
+  "created_at": "2026-12-29T17:56:28.094Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2026-12-29T17:56:28.094Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-29T18:50:26.824Z",
+      "event": "auto_started",
+      "phase": "grill",
+      "detail": {
+        "target": "finish",
+        "steps": "write:grill → plan → write:plan → ship → finish"
+      }
+    },
+    {
+      "at": "2026-12-29T18:50:53.450Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-29T18:50:53.564Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2026-12-29T18:58:27.793Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "feat/aidb-link",
+        "base": "main"
+      }
+    },
+    {
+      "at": "2026-12-29T18:58:27.817Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-setting.md",
+        "02-plan/tickets/02-store.md",
+        "02-plan/tickets/03-commit.md",
+        "02-plan/tickets/04-recall.md",
+        "02-plan/tickets/05-live-check.md"
+      ],
+      "detail": {
+        "tickets": 5
+      }
+    }
+  ],
+  "start_commit": "868ed3737bdd0dee87ef8fffe7886b26bf430967",
+  "current_phase": "ship",
+  "git": {
+    "branch": "feat/aidb-link",
+    "base_branch": "main",
+    "branch_created_at": "2026-12-29T18:58:27.793Z",
+    "pr_url": null
+  }
+}
