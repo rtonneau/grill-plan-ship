@@ -2,6 +2,13 @@
 
 All notable changes to grill-plan-ship. Versions follow [semantic versioning](https://semver.org/).
 
+## 4.3.1 (2026-12-29)
+
+- **Shorter README.** It now goes straight from installing the tools (one `winget` command on Windows) to a first pull request. Details moved to pages in `docs/`: installation, commands, workflow, ship, configuration, security and development.
+- **Simpler installation.** Codex installs from GitHub with two commands, no local checkout needed. The new installation page covers Windows, macOS and Linux, updates and troubleshooting, including Codex's `Filename too long` error on Windows.
+- **Spec report page.** `/gps spec report` builds `.work/specs/REPORT.html`, a single page you open from disk. It shows every capability as a tile (requirements, traced scenarios, how it grew), a chart of the specs' history from git with each step linked to its session or PR, and how stale the spec map is. Click a capability to read its requirements and scenarios, see the test that traces each one, and filter them. The page is committed and rebuilt only when you run the command.
+- **Trace gaps.** List scenarios that no test can trace on purpose in `.work/specs/TRACE-GAPS.md` (`- <capability>/<scenario> — <reason> — <evidence>`). `/gps spec` and the report count them apart from untraced scenarios, and `spec.js validate` warns when an entry names no scenario or one that a test traces now.
+
 ## 4.3.0 (2026-12-14)
 
 - Spec-driven development (opt-in): `/gps spec on` keeps living specs in `.work/specs/` in OpenSpec syntax, and `/gps spec baseline` describes existing code as capabilities with requirements and WHEN/THEN scenarios.
