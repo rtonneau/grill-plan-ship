@@ -1,0 +1,64 @@
+{
+  "session_id": "2026-12-29__send-living-specs-to-aidb",
+  "feature_name": "send living specs to aidb",
+  "scratch_dir": ".scratch/tests/2026-12-29__send-living-specs-to-aidb",
+  "created_at": "2026-12-29T21:30:12.709Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2026-12-29T21:30:12.709Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-29T21:30:48.806Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-29T21:30:55.865Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2026-12-29T21:33:49.919Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "feat/aidb-spec-copy",
+        "base": "feat/aidb-link"
+      }
+    },
+    {
+      "at": "2026-12-29T21:33:49.940Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-send-at-start-and-finish.md",
+        "02-plan/tickets/02-send-at-baseline-and-enable.md",
+        "02-plan/tickets/03-agent-line-docs-and-live.md"
+      ],
+      "detail": {
+        "tickets": 3
+      }
+    }
+  ],
+  "start_commit": "aa9c3356378efe50dcbff12c3d46e02f78462ee2",
+  "current_phase": "ship",
+  "git": {
+    "branch": "feat/aidb-spec-copy",
+    "base_branch": "feat/aidb-link",
+    "branch_created_at": "2026-12-29T21:33:49.919Z",
+    "pr_url": null
+  }
+}
