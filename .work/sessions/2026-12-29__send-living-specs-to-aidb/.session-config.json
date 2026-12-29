@@ -99,10 +99,34 @@
         "ticket": "02-send-at-baseline-and-enable",
         "commit": "1915df7"
       }
+    },
+    {
+      "at": "2026-12-29T22:12:34.142Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-agent-line-docs-and-live.md",
+        "03-implement/03-agent-line-docs-and-live/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-agent-line-docs-and-live"
+      }
+    },
+    {
+      "at": "2026-12-29T22:34:10.625Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/03-agent-line-docs-and-live/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-agent-line-docs-and-live",
+        "commit": "c8fb18f"
+      }
     }
   ],
   "start_commit": "aa9c3356378efe50dcbff12c3d46e02f78462ee2",
-  "current_phase": "ship",
+  "current_phase": "finish-pending",
   "git": {
     "branch": "feat/aidb-spec-copy",
     "base_branch": "feat/aidb-link",
