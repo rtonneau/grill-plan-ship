@@ -86,6 +86,30 @@
         "ticket": "01-setting",
         "commit": "c256efd"
       }
+    },
+    {
+      "at": "2026-12-29T19:02:47.553Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-store.md",
+        "03-implement/02-store/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-store"
+      }
+    },
+    {
+      "at": "2026-12-29T19:14:14.543Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-store/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-store",
+        "commit": "b0e55c2"
+      }
     }
   ],
   "start_commit": "868ed3737bdd0dee87ef8fffe7886b26bf430967",
