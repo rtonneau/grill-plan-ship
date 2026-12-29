@@ -109,3 +109,11 @@ _Avoid_: spec inventory, coverage map (coverage is tickets naming delta scenario
 **Scenario trace**:
 A test's reference to the Scenario it checks, written `scenario: <capability>/<scenario name>` in a comment or the test title. Optional; `/gps spec` reports traced and untraced scenarios and nothing blocks on it.
 _Avoid_: test link, coverage tag
+
+**Trace gap**:
+A Scenario no test can trace on purpose, listed in `.work/specs/TRACE-GAPS.md` as `- <capability>/<scenario> — <reason> — <evidence>`, the reason one lowercase word (e.g. `lab`, `window`). `/gps spec` counts it apart from untraced scenarios; `spec.js validate` warns when an entry names no scenario or one that is traced now.
+_Avoid_: known gap, untestable scenario
+
+**Spec report**:
+The committed, self-contained page `.work/specs/REPORT.html` built by `/gps spec report`: each Capability's requirements, scenarios and traces, the spec history from git, the Spec map's age and open sessions' spec deltas. Rebuilt only on demand; it shows the spec commit it was built at.
+_Avoid_: spec dashboard, spec viewer
