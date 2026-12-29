@@ -308,6 +308,19 @@ fs.writeFileSync(configFile(jevProject), JSON.stringify({ github: { enabled: fal
 assert.throws(() => jevEnabled(jevProject), (err) => err instanceof GpsError && /"jev\.consent" must be true or false/.test(err.message));
 delete process.env.TYPESAFE_API_KEY;
 
+// aidb is optional; a bad shape or value is refused like the other keys.
+const aidbProject = makeProject('aidb');
+fs.mkdirSync(path.join(aidbProject, '.work'));
+for (const [aidb, pattern] of [['on', /"aidb" must be an object/], [[], /"aidb" must be an object/],
+  [null, /"aidb" must be an object/], [{ enabled: 'yes' }, /"aidb\.enabled" must be true or false/]]) {
+  fs.writeFileSync(configFile(aidbProject), JSON.stringify({ version: 1, github: { enabled: false }, aidb }));
+  assert.throws(() => ensureProjectConfig(aidbProject), (err) => err instanceof GpsError && pattern.test(err.message) && Boolean(err.hint));
+}
+for (const aidb of [{}, { enabled: true }, { enabled: false }]) {
+  fs.writeFileSync(configFile(aidbProject), JSON.stringify({ version: 1, github: { enabled: false }, aidb }));
+  assert.deepStrictEqual(ensureProjectConfig(aidbProject).aidb, aidb);
+}
+
 delete process.env.GPS_GH_BIN;
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('# project-config.test.js: all assertions passed');

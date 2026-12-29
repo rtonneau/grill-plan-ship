@@ -10,6 +10,7 @@ Settings live in `.work/gps-config.json`; `/gps config` shows them, read-only:
 
 | Key | Default | Meaning |
 |---|---|---|
+| `aidb.enabled` | `false` | link the project to a local [AIDB](https://github.com/rtonneau/AIDB); `/gps config --enable-aidb` turns it on when `aidb` is installed |
 | `changelog.enabled` | `true` | `false` skips the changelog step of `/gps finish` |
 | `changelog.path` | `CHANGELOG.md` | where `/gps release` writes the release section (the sessions' fragments wait in `.work/changelog/` until then) |
 | `release.versionFiles` | detected at the first release, then saved | the files that hold the version (e.g. `package.json`) |

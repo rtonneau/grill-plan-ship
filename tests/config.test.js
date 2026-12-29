@@ -149,4 +149,34 @@ h.assertFails(h.run(root, 'config.js'), 1, /"review" must be an object/);
 fs.writeFileSync(file, '{"github": {}}');
 h.assertFails(h.run(root, 'config.js'), 1, /"github\.enabled" must be true or false/);
 
+// aidb: enabling needs an answering aidb; the link off starts no aidb process.
+const aidbRoot = h.tempProject();
+const aidbFile = path.join(aidbRoot, '.work', 'gps-config.json');
+const aidbLog = path.join(aidbRoot, 'aidb.log');
+const stubEnv = { GPS_AIDB_BIN: path.join(__dirname, 'fixtures', 'aidb-stub.js'), AIDB_STUB_LOG: aidbLog };
+const noAidb = { GPS_AIDB_BIN: path.join(aidbRoot, 'no-such-aidb') };
+
+h.assertFails(h.run(aidbRoot, 'config.js', ['--enable-aidb'], noAidb), 1, /aidb not found[\s\S]*Install aidb/);
+assert.ok(!fs.existsSync(aidbFile), 'a failed enable creates nothing');
+
+res = h.ok(aidbRoot, 'config.js', [], stubEnv);
+assert.match(res.out, /aidb\.enabled = false \(enable with \/gps config --enable-aidb\)/);
+assert.deepStrictEqual(h.json(aidbRoot, 'config.js', [], stubEnv).aidb, { enabled: false });
+assert.ok(!fs.existsSync(aidbLog), 'link off: no aidb process');
+
+const offText = fs.readFileSync(aidbFile, 'utf-8');
+h.assertFails(h.run(aidbRoot, 'config.js', ['--enable-aidb'], noAidb), 1, /aidb not found/);
+assert.strictEqual(fs.readFileSync(aidbFile, 'utf-8'), offText, 'a failed enable changes nothing');
+
+const offConfig = { ...JSON.parse(offText), aidb: { enabled: false, other: 1 }, ship: { autoFinish: false } };
+fs.writeFileSync(aidbFile, JSON.stringify(offConfig));
+res = h.ok(aidbRoot, 'config.js', ['--enable-aidb'], stubEnv);
+assert.match(res.out, /aidb\.enabled = true \(aidb found: aidb 0\.0\.0-stub\)/);
+assert.deepStrictEqual(JSON.parse(fs.readFileSync(aidbFile, 'utf-8')), { ...offConfig, aidb: { enabled: true, other: 1 } });
+assert.deepStrictEqual(h.json(aidbRoot, 'config.js', [], stubEnv).aidb,
+  { enabled: true, detected: { found: true, version: 'aidb 0.0.0-stub' } });
+
+res = h.ok(aidbRoot, 'config.js', [], noAidb);
+assert.match(res.out, /aidb\.enabled = true \(aidb not found: not on the PATH\)/);
+
 h.done('config.test.js');
