@@ -108,10 +108,34 @@
         "ticket": "02-commit-step",
         "commit": "43e0c78"
       }
+    },
+    {
+      "at": "2026-12-31T17:10:41.089Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-reference-and-docs.md",
+        "03-implement/03-reference-and-docs/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-reference-and-docs"
+      }
+    },
+    {
+      "at": "2026-12-31T17:14:31.199Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/03-reference-and-docs/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-reference-and-docs",
+        "commit": "b7d00aa"
+      }
     }
   ],
   "start_commit": "4fcab0fa09de030c3ba8c5c6e808ba9c3588970d",
-  "current_phase": "ship",
+  "current_phase": "finish-pending",
   "git": {
     "branch": "feat/aidb-setup-steps",
     "base_branch": "main",
