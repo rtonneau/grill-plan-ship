@@ -1,0 +1,73 @@
+{
+  "session_id": "2026-12-31__aidb-config-import",
+  "feature_name": "aidb-config-import",
+  "scratch_dir": ".scratch/tests/2026-12-31__aidb-config-import",
+  "created_at": "2026-12-31T16:50:57.383Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2026-12-31T16:50:57.383Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-31T16:58:06.856Z",
+      "event": "auto_started",
+      "phase": "grill",
+      "detail": {
+        "target": "finish",
+        "steps": "write:grill → plan → write:plan → ship → finish"
+      }
+    },
+    {
+      "at": "2026-12-31T16:58:30.702Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-31T16:58:31.158Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2026-12-31T16:59:33.316Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "feat/aidb-setup-steps",
+        "base": "main"
+      }
+    },
+    {
+      "at": "2026-12-31T16:59:33.595Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-stepwise-enable-aidb.md",
+        "02-plan/tickets/02-commit-step.md",
+        "02-plan/tickets/03-reference-and-docs.md"
+      ],
+      "detail": {
+        "tickets": 3
+      }
+    }
+  ],
+  "start_commit": "4fcab0fa09de030c3ba8c5c6e808ba9c3588970d",
+  "current_phase": "ship",
+  "git": {
+    "branch": "feat/aidb-setup-steps",
+    "base_branch": "main",
+    "branch_created_at": "2026-12-31T16:59:33.316Z",
+    "pr_url": null
+  }
+}
