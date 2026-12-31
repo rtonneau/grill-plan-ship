@@ -4,3 +4,4 @@ node_modules/
 .DS_Store
 evals/test-output/
 .scratch/
+.work/aidb/local.db*

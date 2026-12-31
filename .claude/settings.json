@@ -1,0 +1,76 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "aidb",
+            "args": [
+              "hook",
+              "session-start"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "aidb",
+            "args": [
+              "hook",
+              "remind"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "aidb",
+            "args": [
+              "hook",
+              "remind"
+            ],
+            "timeout": 10,
+            "if": "Bash(git commit *)"
+          },
+          {
+            "type": "command",
+            "command": "aidb",
+            "args": [
+              "hook",
+              "remind"
+            ],
+            "timeout": 10,
+            "if": "PowerShell(git commit *)"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "aidb",
+            "args": [
+              "hook",
+              "session-end"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
