@@ -43,9 +43,9 @@ grep -o -i -E '.{30}([A-Z]:(\\\\|/)|\\\\Users|/Users/|/home/).{50}' .work/aidb/e
 
 ### 3. Turn on the gps link
 
-In Claude Code, run `/gps config --enable-aidb`. It runs `config.js --enable-aidb`.
+In Claude Code, run `/gps config --enable-aidb` and answer yes to the `link` step only (step 2 already did `init`). It runs `config.js --enable-aidb --step link`.
 
-**✅ You should see:** `aidb.enabled = true (aidb found: aidb 0.5.0)`
+**✅ You should see:** `✅ aidb.enabled = true (aidb found: aidb 0.5.0)`
 **⚠️ If not:** if it refuses because `aidb` is not installed, put `aidb` on the PATH of the shell that starts the agent.
 
 With a repo database you don't need `aidb gps import`: step 2 already imported the sessions. With a per-user database, run it once now.

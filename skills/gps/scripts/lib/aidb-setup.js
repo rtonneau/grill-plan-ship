@@ -111,7 +111,7 @@ function describePlan(plan, intro) {
   if (plan.files.length === 0 && plan.left.length === 0) return [`${intro}: nothing.`];
   return [
     `${intro} as "${COMMIT_MESSAGE}": ${plan.files.length ? plan.files.join(', ') : 'nothing'}`,
-    `  ${plan.events} new event(s) under .work/aidb/events; they are public once pushed. aidb init said how many name a local folder.`,
+    `  ${plan.events} new event(s) under .work/aidb/events; they are public once pushed; aidb init's output says if any name a local folder.`,
     ...(plan.left.length ? [`  Left for the user (they had changes before init): ${plan.left.join(', ')}`] : []),
   ];
 }

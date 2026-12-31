@@ -393,7 +393,7 @@ const daysAgo = (n) => new Date(Date.now() - n * 86400000);
   fs.rmSync(on.log);
   const old = h.ok(on.root, 'start.js', ['old'], { ...on.env, AIDB_STUB_NO_SPECS: '1' });
   assert.strictEqual(old.err.match(/Specs not stored in AIDB/g).length, 1, old.err);
-  assert.match(old.err, /Specs not stored in AIDB: storing specs needs aidb 0\.5\.0 or newer\. Run \/gps config --enable-aidb to send them again\./);
+  assert.match(old.err, /Specs not stored in AIDB: storing specs needs aidb 0\.5\.0 or newer\. Run \/gps config --enable-aidb --step link to send them again\./);
   assert.match(old.out, /Session started: .*__old/);
   assert.deepStrictEqual(on.calls().map((c) => c.args[1]), ['record', 'record-specs']);
 

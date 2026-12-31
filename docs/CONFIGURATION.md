@@ -10,7 +10,7 @@ Settings live in `.work/gps-config.json`; `/gps config` shows them, read-only:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `aidb.enabled` | `false` | link the project to a local [AIDB](https://github.com/rtonneau/AIDB); `/gps config --enable-aidb` turns it on when `aidb` is installed |
+| `aidb.enabled` | `false` | link the project to a local [AIDB](https://github.com/rtonneau/AIDB); `/gps config --enable-aidb` sets it up, step by step, when `aidb` 0.4.0 or newer is installed |
 | `changelog.enabled` | `true` | `false` skips the changelog step of `/gps finish` |
 | `changelog.path` | `CHANGELOG.md` | where `/gps release` writes the release section (the sessions' fragments wait in `.work/changelog/` until then) |
 | `release.versionFiles` | detected at the first release, then saved | the files that hold the version (e.g. `package.json`) |
@@ -42,17 +42,26 @@ Run artifacts go to `.scratch/tests/<session-id>/`. The built-in build-tree name
 The link also makes AIDB the first place the agent looks. `/gps start`, `/gps plan` and each ticket start print an `AIDB:` line naming the `aidb recall` to run (the request's words in the grill, the files the tickets touch in the plan, the ticket's files before it is implemented), and every delegated brief (implementer, reviewers, plan checker, scout, spec mapper) carries the same rule. The agent looks there before session files or git history, and before asking you. A lookup that fails never blocks the work.
 
 ```
-/gps config --enable-aidb   # turns it on; aidb must be installed
+/gps config --enable-aidb   # sets AIDB up, asking before each step; aidb must be installed
 ```
+
+The agent shows which steps are done, then asks you before each pending one and runs it with `--step <step>`:
+
+1. **link** turns `aidb.enabled` on (aidb 0.4.0 or newer).
+2. **init** runs `aidb init --repo`. It adds the Claude Code hooks, `.mcp.json` and a CLAUDE.md note, and a repo database in `.work/aidb/`. It copies your per-user AIDB history for this project there and imports the past gps sessions in `.work/sessions/`. Once pushed, that history is public to everyone who can read the repository. Git repositories only.
+3. **sync** runs `aidb sync`, which adds the git commits. They go only into the git-ignored `local.db`.
+4. **commit** first shows what it will commit, then commits it as `chore(gps): set up AIDB`: the files `init` wrote, the event files and `.work/gps-config.json`. A file that already had your changes before `init` ran stays out and is named for you ([decision 0028](decisions/0028-gps-commits-the-aidb-setup.md)). Review the events before you push.
+
+Each step can be run again: aidb copies only what is missing. After you upgrade aidb, run `init` again to get its new hooks.
 
 In [spec mode](WORKFLOW.md#spec-driven-development) gps also sends AIDB the living specs: every capability in full (title, purpose, and each requirement with its scenarios), through `aidb gps record-specs`, run in the project root. It does so:
 
 - at `/gps start`, for a new session, so that a hand edit or a merged branch is in AIDB before the grill reads it;
 - at `/gps finish`, after a session's spec delta is merged; this send names the session and the requirements it renamed;
 - at `/gps spec baseline`;
-- at `/gps config --enable-aidb`.
+- at the `link` step of `/gps config --enable-aidb`.
 
-The `.work/specs/<capability>/spec.md` files stay the original: gps reads and writes them, never AIDB's copy, which can be behind them until the next send ([decision 0027](decisions/0027-spec-files-are-the-original-aidb-holds-a-copy.md)). To send the specs again, for a project that already has some or after a failed send, run `/gps config --enable-aidb`: it sends also when the link is already on. Storing specs needs aidb 0.5.0 or newer; steps work with 0.4.0. Specs that cannot be stored print a `⚠️` warning and the command goes on. In a repo database, the first specs stored also change `.work/aidb/format`; gps commits it with the event files.
+The `.work/specs/<capability>/spec.md` files stay the original: gps reads and writes them, never AIDB's copy, which can be behind them until the next send ([decision 0027](decisions/0027-spec-files-are-the-original-aidb-holds-a-copy.md)). To send the specs again, for a project that already has some or after a failed send, run the `link` step again (`/gps config --enable-aidb --step link`): it sends also when the link is already on. Storing specs needs aidb 0.5.0 or newer; steps work with 0.4.0. Specs that cannot be stored print a `⚠️` warning and the command goes on. In a repo database, the first specs stored also change `.work/aidb/format`; gps commits it with the event files.
 
 To turn it off, set `aidb.enabled` to `false` in `.work/gps-config.json`; no `aidb` process is then started. A step that cannot be stored (`aidb` missing, failing or silent for 10 s) prints a `⚠️` warning and nothing more is sent by that command, which still succeeds. To store the missing steps (for specs, see above), run in the project root:
 

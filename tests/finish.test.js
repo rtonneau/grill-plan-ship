@@ -518,7 +518,7 @@ const livingText = (root, capability) => fs.readFileSync(path.join(root, '.work'
   const old = link(true);
   const warned = h.ok(old.root, 'finish.js', [], { ...old.env, AIDB_STUB_NO_SPECS: '1' });
   assert.strictEqual(warned.err.match(/Specs not stored in AIDB/g).length, 1, warned.err);
-  assert.match(warned.err, /storing specs needs aidb 0\.5\.0 or newer\. Run \/gps config --enable-aidb to send them again\./);
+  assert.match(warned.err, /storing specs needs aidb 0\.5\.0 or newer\. Run \/gps config --enable-aidb --step link to send them again\./);
   assert.match(warned.out, /Session complete/);
   const after = old.inputs().map((c) => c.input.event || c.command);
   assert.ok(after.indexOf('record-specs') < after.indexOf('session_finished'), after.join());

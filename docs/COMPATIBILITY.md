@@ -1,5 +1,21 @@
 # Compatibility and validation
 
+## AIDB setup steps — 2026-12-31
+
+Windows 11, Node 22.14.0, aidb 0.5.0 on the PATH. **Live** run of the real `config.js` of this checkout in a throwaway git repository under the session's scratch dir. The repository had one commit, a committed gps session, an uncommitted edit to CLAUDE.md and the untracked `.gitignore` that `start.js` wrote. `AIDB_PATH` pointed at a scratch database, so the real per-user database was never touched.
+
+| Check | Evidence and result |
+|---|---|
+| `--enable-aidb` alone | **PASS (Live):** listed `link`, `init`, `sync` and `commit` as pending with `Next: … --step link`, and wrote nothing. |
+| `--step link` | **PASS (Live):** `✅ aidb.enabled = true (aidb found: aidb 0.5.0)`. |
+| `--step init` | **PASS (Live):** relayed aidb's answer: `.claude/settings.json`, `.mcp.json` and `.gitattributes` created, `CLAUDE.md` and `.gitignore` changed, `Imported from .work/sessions: gps steps: 1`. |
+| `--step sync` | **PASS (Live):** `Added 0 commits`, because `init --repo` had already stored them: `aidb recall demo` listed the commit and the imported `session_started` step. |
+| The overview before `commit` | **PASS (Live):** named the 6 files to commit, 1 new event, and `CLAUDE.md, .gitignore` left out because they had changes before init. |
+| `--step commit` | **PASS (Live):** one `chore(gps): set up AIDB` commit of exactly those 6 files. `CLAUDE.md` stayed modified and `.gitignore` untracked. |
+| `init` and `commit` run again | **PASS (Live):** aidb answered `nothing to change`, and commit said `Nothing of the AIDB setup left to commit`. |
+| The agent asking before each step (reference) | **NOT TESTED** live. |
+| Linux, macOS, Codex | **NOT TESTED.** |
+
 ## Living specs sent to AIDB — 2026-12-29
 
 Windows 11, Node 22.14.0. AIDB built in release mode from its branch `feat/specs-in-the-database` at `d004c22` (it still prints `aidb 0.4.0`, as the version is set by the release), and the released aidb 0.4.0 of the PATH. **Live** runs drove the real gps scripts of this checkout in scratch `git clone`s of AIDB (13 capabilities) and grognon (sessions, no `.work/specs/`), with their remote removed and GitHub turned off, and `AIDB_PATH` on a scratch database for every command.
