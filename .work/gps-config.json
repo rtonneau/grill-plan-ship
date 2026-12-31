@@ -2,11 +2,12 @@
   "version": 1,
   "github": {
     "enabled": true,
-    "detected_at": "2026-10-09T07:00:30.499Z"
+    "detected_at": "2026-12-31T14:15:37.213Z"
   },
   "jev": {
     "enabled": true,
-    "detected_at": "2026-10-09T07:00:30.503Z"
+    "detected_at": "2026-12-31T14:16:48.075Z",
+    "consent": true
   },
   "release": {
     "versionFiles": [
