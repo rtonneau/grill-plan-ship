@@ -84,6 +84,30 @@
         "ticket": "01-stepwise-enable-aidb",
         "commit": "9562eec"
       }
+    },
+    {
+      "at": "2026-12-31T17:06:27.362Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-commit-step.md",
+        "03-implement/02-commit-step/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-commit-step"
+      }
+    },
+    {
+      "at": "2026-12-31T17:10:35.169Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-commit-step/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-commit-step",
+        "commit": "43e0c78"
+      }
     }
   ],
   "start_commit": "4fcab0fa09de030c3ba8c5c6e808ba9c3588970d",
