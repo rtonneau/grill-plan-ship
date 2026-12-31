@@ -15,7 +15,7 @@ assert.deepStrictEqual(aidbCommand(), { file: process.execPath, prefix: [stub] }
 
 const log = path.join(tmp, 'log');
 process.env.AIDB_STUB_LOG = log;
-assert.deepStrictEqual(detectAidb(), { found: true, version: 'aidb 0.0.0-stub' });
+assert.deepStrictEqual(detectAidb(), { found: true, version: 'aidb 0.5.0-stub' });
 assert.deepStrictEqual(JSON.parse(fs.readFileSync(log, 'utf-8')).args, ['--version']);
 delete process.env.AIDB_STUB_LOG;
 
@@ -130,6 +130,43 @@ for (const [env, reason] of [
 assert.strictEqual(fresh().recordSpecs(tmp, () => { throw new Error('unreadable spec'); }), 'unreadable spec');
 delete process.env.GPS_AIDB_BIN;
 delete process.env.AIDB_STUB_LOG;
+
+// The setup: version check, and init/sync never throw.
+{
+  const { parseVersion, setupVersionProblem, initRepo, syncCommits } = require('../../skills/gps/scripts/lib/aidb');
+  assert.deepStrictEqual(parseVersion('aidb 0.5.0'), [0, 5, 0]);
+  assert.deepStrictEqual(parseVersion('aidb 1.12.3-dev'), [1, 12, 3]);
+  assert.strictEqual(parseVersion('aidb'), null);
+  assert.strictEqual(setupVersionProblem('aidb 0.4.0'), null);
+  assert.strictEqual(setupVersionProblem('aidb 1.0.0'), null);
+  assert.strictEqual(setupVersionProblem('aidb 0.10.0'), null);
+  assert.strictEqual(setupVersionProblem('aidb 0.3.9'), 'aidb 0.3.9 is too old; aidb 0.4.0 or newer is needed');
+  assert.match(setupVersionProblem('aidb'), /cannot read the aidb version/);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gps-aidb-setup-'));
+  process.env.GPS_AIDB_BIN = stub;
+  process.env.AIDB_STUB_LOG = path.join(dir, '..', `${path.basename(dir)}.log`);
+  assert.deepStrictEqual(syncCommits(dir), { ok: true, output: 'Added 3 commits' });
+  const init = initRepo(dir);
+  assert.ok(init.ok && /imported 2 events/.test(init.output));
+  assert.ok(fs.existsSync(path.join(dir, '.work', 'aidb', 'format')));
+  assert.deepStrictEqual(fs.readFileSync(process.env.AIDB_STUB_LOG, 'utf-8').trim().split('\n').map((l) => JSON.parse(l).args),
+    [['sync'], ['init', '--repo']]);
+  process.env.AIDB_STUB_FAIL = 'sync';
+  assert.deepStrictEqual(syncCommits(dir), { ok: false, reason: 'aidb stub: forced failure', output: 'aidb stub: forced failure' });
+  delete process.env.AIDB_STUB_FAIL;
+  process.env.AIDB_STUB_HANG = '1';
+  process.env.GPS_AIDB_TIMEOUT_MS = '500';
+  assert.strictEqual(syncCommits(dir).reason, 'no answer within 500 ms');
+  delete process.env.AIDB_STUB_HANG;
+  delete process.env.GPS_AIDB_TIMEOUT_MS;
+  process.env.GPS_AIDB_BIN = path.join(dir, 'no-such-aidb');
+  assert.strictEqual(initRepo(dir).reason, 'not on the PATH');
+  fs.rmSync(process.env.AIDB_STUB_LOG, { force: true });
+  delete process.env.GPS_AIDB_BIN;
+  delete process.env.AIDB_STUB_LOG;
+  fs.rmSync(dir, { recursive: true, force: true });
+}
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('# aidb.test.js: all assertions passed');

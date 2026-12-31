@@ -851,6 +851,7 @@ module.exports = {
   safeGitArgs,
   failureReason,
   isWorkTree,
+  repositoryRoot,
   gitPrivatePath,
   worktreeProblems,
   isCommitted,

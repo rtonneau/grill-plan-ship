@@ -12,7 +12,7 @@ const path = require('path');
 const { GpsError, readJson, writeJsonAtomic } = require('./guard');
 const { diagnoseGithub } = require('./github');
 const { diagnoseJev } = require('./jev');
-const { detectAidb, aidbEnabled } = require('./aidb');
+const { detectAidb, aidbEnabled, setupVersionProblem } = require('./aidb');
 const { CLEAN_POLICIES: SCRATCH_POLICIES } = require('./scratch-dir');
 
 const CONFIG_FILENAME = 'gps-config.json';
@@ -194,6 +194,8 @@ function enableJev(projectRoot) {
 function enableAidb(projectRoot) {
   const detected = detectAidb();
   if (!detected.found) throw new GpsError(`aidb not found: ${detected.reason}`, 'Install aidb so it is on the PATH, then re-run.');
+  const tooOld = setupVersionProblem(detected.version);
+  if (tooOld) throw new GpsError(tooOld, 'Install a newer aidb, then re-run.');
   const config = ensureProjectConfig(projectRoot);
   writeConfig(projectRoot, { ...config, aidb: { ...config.aidb, enabled: true } });
 }

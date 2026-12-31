@@ -164,7 +164,7 @@ assert.ok(!fs.existsSync(aidbLog), 'link off: no aidb process');
   h.git(linked, 'add', '.gitignore', '.work/specs');
   h.git(linked, 'commit', '-q', '-m', 'ignore scratch, add specs');
   process.env.AIDB_STUB_EVENTS = '1';
-  h.ok(linked, 'config.js', ['--enable-aidb']);
+  h.ok(linked, 'config.js', ['--enable-aidb', '--step', 'link']);
   fs.rmSync(aidbLog);
   const stubCalls = () => fs.readFileSync(aidbLog, 'utf-8').trim().split('\n').map((line) => JSON.parse(line));
   h.ok(linked, 'start.js', ['Linked']);

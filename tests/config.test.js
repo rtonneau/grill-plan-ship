@@ -156,7 +156,7 @@ const aidbLog = path.join(aidbRoot, 'aidb.log');
 const stubEnv = { GPS_AIDB_BIN: path.join(__dirname, 'fixtures', 'aidb-stub.js'), AIDB_STUB_LOG: aidbLog };
 const noAidb = { GPS_AIDB_BIN: path.join(aidbRoot, 'no-such-aidb') };
 
-h.assertFails(h.run(aidbRoot, 'config.js', ['--enable-aidb'], noAidb), 1, /aidb not found[\s\S]*Install aidb/);
+h.assertFails(h.run(aidbRoot, 'config.js', ['--enable-aidb', '--step', 'link'], noAidb), 1, /aidb not found[\s\S]*Install aidb/);
 assert.ok(!fs.existsSync(aidbFile), 'a failed enable creates nothing');
 
 res = h.ok(aidbRoot, 'config.js', [], stubEnv);
@@ -165,16 +165,16 @@ assert.deepStrictEqual(h.json(aidbRoot, 'config.js', [], stubEnv).aidb, { enable
 assert.ok(!fs.existsSync(aidbLog), 'link off: no aidb process');
 
 const offText = fs.readFileSync(aidbFile, 'utf-8');
-h.assertFails(h.run(aidbRoot, 'config.js', ['--enable-aidb'], noAidb), 1, /aidb not found/);
+h.assertFails(h.run(aidbRoot, 'config.js', ['--enable-aidb', '--step', 'link'], noAidb), 1, /aidb not found/);
 assert.strictEqual(fs.readFileSync(aidbFile, 'utf-8'), offText, 'a failed enable changes nothing');
 
 const offConfig = { ...JSON.parse(offText), aidb: { enabled: false, other: 1 }, ship: { autoFinish: false } };
 fs.writeFileSync(aidbFile, JSON.stringify(offConfig));
-res = h.ok(aidbRoot, 'config.js', ['--enable-aidb'], stubEnv);
-assert.match(res.out, /aidb\.enabled = true \(aidb found: aidb 0\.0\.0-stub\)/);
+res = h.ok(aidbRoot, 'config.js', ['--enable-aidb', '--step', 'link'], stubEnv);
+assert.match(res.out, /aidb\.enabled = true \(aidb found: aidb 0\.5\.0-stub\)/);
 assert.deepStrictEqual(JSON.parse(fs.readFileSync(aidbFile, 'utf-8')), { ...offConfig, aidb: { enabled: true, other: 1 } });
 assert.deepStrictEqual(h.json(aidbRoot, 'config.js', [], stubEnv).aidb,
-  { enabled: true, detected: { found: true, version: 'aidb 0.0.0-stub' } });
+  { enabled: true, detected: { found: true, version: 'aidb 0.5.0-stub' } });
 
 res = h.ok(aidbRoot, 'config.js', [], noAidb);
 assert.match(res.out, /aidb\.enabled = true \(aidb not found: not on the PATH\)/);
@@ -182,19 +182,19 @@ assert.match(res.out, /aidb\.enabled = true \(aidb not found: not on the PATH\)/
 // --enable-aidb sends the living specs in spec mode, also with the link already
 // on; bare config.js sends nothing and a failed send still turns the link on.
 assert.ok(!fs.readFileSync(aidbLog, 'utf-8').includes('record-specs'), 'no spec mode: nothing sent');
-assert.strictEqual(h.json(aidbRoot, 'config.js', ['--enable-aidb'], stubEnv).aidb.specsSent, false);
+assert.strictEqual(h.json(aidbRoot, 'config.js', ['--enable-aidb', '--step', 'link'], stubEnv).aidb.specsSent, false);
 fs.mkdirSync(path.join(aidbRoot, '.work', 'specs'));
 const sends = () => fs.readFileSync(aidbLog, 'utf-8').split('\n').filter((l) => l.includes('record-specs')).length;
 h.ok(aidbRoot, 'config.js', [], stubEnv);
 assert.strictEqual(sends(), 0, 'no --enable-aidb: nothing sent');
-res = h.ok(aidbRoot, 'config.js', ['--enable-aidb'], stubEnv);
+res = h.ok(aidbRoot, 'config.js', ['--enable-aidb', '--step', 'link'], stubEnv);
 assert.match(res.out, /Living specs sent to AIDB/);
 assert.doesNotMatch(res.out, /event files/);
 assert.strictEqual(sends(), 1);
-assert.strictEqual(h.json(aidbRoot, 'config.js', ['--enable-aidb'], stubEnv).aidb.specsSent, true);
+assert.strictEqual(h.json(aidbRoot, 'config.js', ['--enable-aidb', '--step', 'link'], stubEnv).aidb.specsSent, true);
 
 fs.writeFileSync(aidbFile, offText);
-res = h.ok(aidbRoot, 'config.js', ['--enable-aidb'], { ...stubEnv, AIDB_STUB_NO_SPECS: '1' });
+res = h.ok(aidbRoot, 'config.js', ['--enable-aidb', '--step', 'link'], { ...stubEnv, AIDB_STUB_NO_SPECS: '1' });
 assert.match(res.err, /Specs not stored in AIDB: storing specs needs aidb 0\.5\.0 or newer/);
 assert.doesNotMatch(res.out, /Living specs sent/);
 assert.strictEqual(JSON.parse(fs.readFileSync(aidbFile, 'utf-8')).aidb.enabled, true);
@@ -202,7 +202,60 @@ assert.strictEqual(JSON.parse(fs.readFileSync(aidbFile, 'utf-8')).aidb.enabled, 
 // The event files the send wrote are named in the text.
 const eventsRoot = h.gitProject('gps-config-aidb-events-');
 fs.mkdirSync(path.join(eventsRoot, '.work', 'specs'), { recursive: true });
-res = h.ok(eventsRoot, 'config.js', ['--enable-aidb'], { ...stubEnv, AIDB_STUB_EVENTS: '1' });
+res = h.ok(eventsRoot, 'config.js', ['--enable-aidb', '--step', 'link'], { ...stubEnv, AIDB_STUB_EVENTS: '1' });
 assert.match(res.out, /event files under \.work\/aidb\/events/);
+
+// The setup steps: --enable-aidb alone shows them and writes nothing.
+const setupRoot = h.gitProject('gps-config-aidb-setup-');
+const setupFile = path.join(setupRoot, '.work', 'gps-config.json');
+const setupLog = path.join(setupRoot, '..', `${path.basename(setupRoot)}-aidb.log`);
+const setupEnv = { ...stubEnv, AIDB_STUB_LOG: setupLog };
+const setupCalls = () => (fs.existsSync(setupLog) ? fs.readFileSync(setupLog, 'utf-8').trim().split('\n').map((l) => JSON.parse(l).args) : []);
+const configBefore = fs.existsSync(setupFile) ? fs.readFileSync(setupFile, 'utf-8') : null;
+res = h.ok(setupRoot, 'config.js', ['--enable-aidb'], setupEnv);
+assert.match(res.out, /- link: pending\n- init: pending\n- sync: pending\n- commit: pending/);
+assert.match(res.out, /Next: ask the user, then \/gps config --enable-aidb --step link/);
+assert.strictEqual(fs.existsSync(setupFile) ? fs.readFileSync(setupFile, 'utf-8') : null, configBefore, 'the overview writes nothing');
+assert.deepStrictEqual(setupCalls(), [], 'the overview runs no aidb');
+assert.deepStrictEqual(h.json(setupRoot, 'config.js', ['--enable-aidb'], setupEnv).aidb.setup.next, 'link');
+
+h.assertFails(h.run(setupRoot, 'config.js', ['--step', 'link'], setupEnv), 2, /--step only goes with --enable-aidb/);
+h.assertFails(h.run(setupRoot, 'config.js', ['--enable-aidb', '--step', 'import'], setupEnv), 2, /--step must be one of link, init, sync, commit/);
+h.assertFails(h.run(setupRoot, 'config.js', ['--enable-aidb', '--rescan'], setupEnv), 2, /--enable-aidb goes alone/);
+
+// Too old an aidb: link and init refuse and change nothing.
+const oldEnv = { ...setupEnv, AIDB_STUB_VERSION: '0.3.9' };
+h.assertFails(h.run(setupRoot, 'config.js', ['--enable-aidb', '--step', 'link'], oldEnv), 1, /aidb 0\.3\.9 is too old; aidb 0\.4\.0 or newer is needed/);
+h.assertFails(h.run(setupRoot, 'config.js', ['--enable-aidb', '--step', 'init'], oldEnv), 1, /too old/);
+assert.ok(!setupCalls().some((args) => args[0] === 'init'), 'too old: no init');
+
+res = h.ok(setupRoot, 'config.js', ['--enable-aidb', '--step', 'link'], setupEnv);
+assert.match(res.out, /Next: ask the user, then \/gps config --enable-aidb --step init/);
+
+// init: the files that already had changes are remembered, then `aidb init --repo` runs.
+fs.writeFileSync(path.join(setupRoot, '.gitignore'), 'user-change\n');
+res = h.ok(setupRoot, 'config.js', ['--enable-aidb', '--step', 'init'], setupEnv);
+assert.match(res.out, /✅ aidb init --repo done\.\nConnected the project; imported 2 events/);
+assert.match(res.out, /Next: ask the user, then \/gps config --enable-aidb --step sync/);
+assert.deepStrictEqual(setupCalls().filter((args) => args[0] === 'init'), [['init', '--repo']]);
+const snapshotFile = path.join(setupRoot, '.scratch', 'aidb-setup.json');
+assert.deepStrictEqual(JSON.parse(fs.readFileSync(snapshotFile, 'utf-8')), { dirtyBefore: ['.gitignore'], synced: false });
+// A second init keeps the first list: .mcp.json is aidb's, not the user's.
+h.ok(setupRoot, 'config.js', ['--enable-aidb', '--step', 'init'], setupEnv);
+assert.deepStrictEqual(JSON.parse(fs.readFileSync(snapshotFile, 'utf-8')).dirtyBefore, ['.gitignore']);
+
+// sync runs `aidb sync`; a failure names the step to retry.
+h.assertFails(h.run(setupRoot, 'config.js', ['--enable-aidb', '--step', 'sync'], { ...setupEnv, AIDB_STUB_FAIL: 'sync' }), 1,
+  /aidb sync failed: aidb stub: forced failure[\s\S]*--step sync again/);
+res = h.ok(setupRoot, 'config.js', ['--enable-aidb', '--step', 'sync'], setupEnv);
+assert.match(res.out, /✅ aidb sync done\.\nAdded 3 commits/);
+assert.match(res.out, /Next: ask the user, then \/gps config --enable-aidb --step commit/);
+res = h.ok(setupRoot, 'config.js', ['--enable-aidb'], setupEnv);
+assert.match(res.out, /- link: done\n- init: done\n- sync: done\n- commit: pending/);
+
+// init refuses outside a git repository, before any aidb call or file.
+const plainRoot = h.tempProject();
+h.assertFails(h.run(plainRoot, 'config.js', ['--enable-aidb', '--step', 'init'], stubEnv), 1, /Not a git repository/);
+assert.ok(!fs.existsSync(path.join(plainRoot, '.scratch', 'aidb-setup.json')));
 
 h.done('config.test.js');
