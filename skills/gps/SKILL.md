@@ -46,7 +46,7 @@ Turn a request into verified, delivered code, with as much process as the work d
 | `/gps spec [on\|map\|baseline\|report]` | Living specs: list capabilities and their scenarios, turn spec mode on, map which areas need a spec, baseline an existing area, or build the spec report page | `references/spec.md` |
 | `/gps status` | Sessions, seeds, current phase and handoff, next command | `references/status.md` |
 | `/gps clean [id...]` | Delete sessions or drop seeds, after confirmation | `references/clean.md` |
-| `/gps config [--rescan]` | Show or re-detect the project's GitHub flag | `references/config.md` |
+| `/gps config [--rescan\|--enable-aidb]` | Show or re-detect the project's GitHub flag, or set AIDB up step by step | `references/config.md` |
 | `/gps write` | Save the approved grill or plan to disk | `references/write.md` |
 | `/gps plan` | Save the grill if pending, start the plan, draft tickets | `references/plan.md` |
 | `/gps ship [N] [--inline\|--delegate] [--headless] [--auth <subscription\|api-key>]` | Save the plan if pending, implement every remaining ticket (or only ticket N), inline or delegated (opt-in: headless `claude -p`) | `references/ship.md` |

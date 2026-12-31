@@ -42,7 +42,7 @@ function buildSpecsInput(projectRoot, session) {
 // False when it failed.
 function sendSpecs(projectRoot, warn, session) {
   const reason = recordSpecs(projectRoot, () => buildSpecsInput(projectRoot, session));
-  if (reason) warn(`Specs not stored in AIDB: ${reason}. Run /gps config --enable-aidb to send them again.`);
+  if (reason) warn(`Specs not stored in AIDB: ${reason}. Run /gps config --enable-aidb --step link to send them again.`);
   return !reason;
 }
 
