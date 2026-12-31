@@ -543,16 +543,17 @@ function linkedToAidb(projectRoot) {
   }
 }
 
-// AIDB's paths a commit may take (the link on, the path there; the caller still
-// leaves out what git ignores).
-function aidbPaths(projectRoot) {
-  if (!linkedToAidb(projectRoot)) return [];
+// AIDB's paths a commit may take (the link on, or `always`, and the path
+// there; the caller still leaves out what git ignores).
+function aidbPaths(projectRoot, { always = false } = {}) {
+  if (!always && !linkedToAidb(projectRoot)) return [];
   return [AIDB_EVENTS_PATH, AIDB_FORMAT_PATH].filter((p) => fs.existsSync(path.join(projectRoot, p)));
 }
 
-// The uncommitted event and format files, for a commit made with commitFiles.
-function aidbEventFiles(projectRoot) {
-  const found = aidbPaths(projectRoot);
+// The uncommitted event and format files, for a commit made with commitFiles;
+// `always` lists them with the link off too (the AIDB setup).
+function aidbEventFiles(projectRoot, { always = false } = {}) {
+  const found = aidbPaths(projectRoot, { always });
   const ignored = found.length ? ignoredPaths(projectRoot, found) : new Set();
   const paths = found.filter((p) => !ignored.has(p));
   if (paths.length === 0) return [];

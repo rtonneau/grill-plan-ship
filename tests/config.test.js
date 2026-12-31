@@ -253,6 +253,31 @@ assert.match(res.out, /Next: ask the user, then \/gps config --enable-aidb --ste
 res = h.ok(setupRoot, 'config.js', ['--enable-aidb'], setupEnv);
 assert.match(res.out, /- link: done\n- init: done\n- sync: done\n- commit: pending/);
 
+// commit: the overview shows what it would take; the commit takes only that.
+res = h.ok(setupRoot, 'config.js', ['--enable-aidb'], setupEnv);
+assert.match(res.out, /The commit step would commit as "chore\(gps\): set up AIDB": \.mcp\.json, \.work\/aidb\/events\/stubinit\.jsonl, \.work\/aidb\/format, \.work\/gps-config\.json/);
+assert.match(res.out, /2 new event\(s\)/);
+assert.match(res.out, /Left for the user \(they had changes before init\): \.gitignore/);
+fs.writeFileSync(path.join(setupRoot, 'app.js'), 'console.log(2);\n');
+h.git(setupRoot, 'add', 'app.js');
+res = h.ok(setupRoot, 'config.js', ['--enable-aidb', '--step', 'commit'], setupEnv);
+assert.match(res.out, /✅ Committed the AIDB setup \([0-9a-f]{7}\): \.mcp\.json, \.work\/aidb\/events\/stubinit\.jsonl, \.work\/aidb\/format, \.work\/gps-config\.json/);
+assert.match(res.out, /Left for you to commit \(they had changes before init\): \.gitignore/);
+assert.match(res.out, /✅ AIDB is set up\./);
+assert.strictEqual(h.git(setupRoot, 'log', '-1', '--format=%s').trim(), 'chore(gps): set up AIDB');
+assert.deepStrictEqual(h.git(setupRoot, 'show', '--name-only', '--format=', 'HEAD').trim().split('\n').sort(),
+  ['.mcp.json', '.work/aidb/events/stubinit.jsonl', '.work/aidb/format', '.work/gps-config.json']);
+assert.match(h.git(setupRoot, 'diff', '--cached', '--name-only'), /app\.js/, 'the user\'s staged file stays staged, uncommitted');
+assert.ok(!fs.existsSync(snapshotFile), 'the snapshot goes after the commit');
+res = h.ok(setupRoot, 'config.js', ['--enable-aidb'], setupEnv);
+assert.match(res.out, /- link: done\n- init: done\n- sync: done \(run again any time to add new commits\)\n- commit: done/);
+h.assertFails(h.run(setupRoot, 'config.js', ['--enable-aidb', '--step', 'commit'], setupEnv), 1, /init step has not run here[\s\S]*--step init first/);
+
+// Run again after the setup (an aidb upgrade): nothing new, nothing to commit.
+h.ok(setupRoot, 'config.js', ['--enable-aidb', '--step', 'init'], setupEnv);
+res = h.ok(setupRoot, 'config.js', ['--enable-aidb', '--step', 'commit'], setupEnv);
+assert.match(res.out, /✅ Nothing of the AIDB setup left to commit\./);
+
 // init refuses outside a git repository, before any aidb call or file.
 const plainRoot = h.tempProject();
 h.assertFails(h.run(plainRoot, 'config.js', ['--enable-aidb', '--step', 'init'], stubEnv), 1, /Not a git repository/);

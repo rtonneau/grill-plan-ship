@@ -12,7 +12,7 @@ const { detectAidb, aidbEnabled, setupVersionProblem, initRepo, syncCommits } = 
 const { enableAidb } = require('./project-config');
 const { sendSpecs } = require('./aidb-specs');
 const { isSpecMode } = require('./spec-store');
-const { isWorkTree, aidbEventFiles, pathHasChanges, repositoryRoot } = require('./git');
+const { isWorkTree, aidbEventFiles, pathHasChanges, repositoryRoot, isTracked, commitFiles } = require('./git');
 
 const STEPS = ['link', 'init', 'sync', 'commit'];
 const SNAPSHOT = ['.scratch', 'aidb-setup.json'];
@@ -20,6 +20,8 @@ const SNAPSHOT = ['.scratch', 'aidb-setup.json'];
 // CLAUDE.md note goes in the one of the two that exists).
 const INIT_FILES = ['.claude/settings.json', '.mcp.json', 'CLAUDE.md', '.claude/CLAUDE.md', '.gitignore', '.gitattributes'];
 const FORMAT_FILE = path.join('.work', 'aidb', 'format');
+const CONFIG_FILE = '.work/gps-config.json';
+const COMMIT_MESSAGE = 'chore(gps): set up AIDB';
 
 const snapshotPath = (projectRoot) => path.join(projectRoot, ...SNAPSHOT);
 const readSnapshot = (projectRoot) => readJsonOrNull(snapshotPath(projectRoot));
@@ -72,12 +74,46 @@ function nextLine(projectRoot) {
 function overview(projectRoot) {
   const status = setupStatus(projectRoot);
   const label = { done: 'done', pending: 'pending', repeatable: 'done (run again any time to add new commits)' };
+  const plan = readSnapshot(projectRoot) ? commitPlan(projectRoot) : null;
   const lines = [
     'AIDB setup, one step at a time (ask the user before each):',
     ...status.steps.map((s) => `- ${s.step}: ${label[s.state]}`),
+    ...(plan ? describePlan(plan, 'The commit step would commit') : []),
     nextLine(projectRoot),
   ];
-  return { text: lines.join('\n'), data: { aidb: { setup: status } } };
+  return { text: lines.join('\n'), data: { aidb: { setup: status, ...(plan ? { commit: plan } : {}) } } };
+}
+
+// Non-empty lines of the uncommitted event files: AIDB starts a new file
+// after each commit, so new events are in files git does not track yet.
+function newEventLines(projectRoot, files) {
+  return files
+    .filter((f) => f.startsWith('.work/aidb/events/') && !isTracked(projectRoot, f))
+    .reduce((n, f) => n + fs.readFileSync(path.join(projectRoot, f), 'utf-8').split('\n').filter((l) => l.trim()).length, 0);
+}
+
+// What the commit step takes: the files init changed that had no changes of
+// the user's before it ran, AIDB's event and format files, and gps's config.
+// `left` are the changed files of init's list that stay for the user.
+function commitPlan(projectRoot) {
+  const { dirtyBefore = [] } = readSnapshot(projectRoot) || {};
+  const changed = initFiles(projectRoot).filter((f) => pathHasChanges(projectRoot, f));
+  const aidbFiles = aidbEventFiles(projectRoot, { always: true });
+  const files = [
+    ...changed.filter((f) => !dirtyBefore.includes(f)),
+    ...aidbFiles,
+    ...(pathHasChanges(projectRoot, CONFIG_FILE) ? [CONFIG_FILE] : []),
+  ];
+  return { files, events: newEventLines(projectRoot, aidbFiles), left: changed.filter((f) => dirtyBefore.includes(f)) };
+}
+
+function describePlan(plan, intro) {
+  if (plan.files.length === 0 && plan.left.length === 0) return [`${intro}: nothing.`];
+  return [
+    `${intro} as "${COMMIT_MESSAGE}": ${plan.files.length ? plan.files.join(', ') : 'nothing'}`,
+    `  ${plan.events} new event(s) under .work/aidb/events; they are public once pushed. aidb init said how many name a local folder.`,
+    ...(plan.left.length ? [`  Left for the user (they had changes before init): ${plan.left.join(', ')}`] : []),
+  ];
 }
 
 // aidb found and new enough, else a GpsError.
@@ -141,13 +177,35 @@ function syncStep(projectRoot, warn) {
   return { text: lines.join('\n'), data: { aidb: { output: res.output, setup: setupStatus(projectRoot) } } };
 }
 
-const RUNNERS = { link: linkStep, init: initStep, sync: syncStep };
+function commitStep(projectRoot) {
+  if (!readSnapshot(projectRoot)) {
+    throw new GpsError('No AIDB setup to commit: the init step has not run here.', `Run ${stepCommand('init')} first.`);
+  }
+  const plan = commitPlan(projectRoot);
+  let sha = null;
+  if (plan.files.length > 0) {
+    const res = commitFiles(projectRoot, plan.files, COMMIT_MESSAGE);
+    if (!res.ok) {
+      throw new GpsError(`The AIDB setup commit failed: ${res.reason}`,
+        `Fix the cause, then run ${stepCommand('commit')} again, or commit by hand: ${res.commands.join(' && ')}`);
+    }
+    sha = res.sha;
+  }
+  fs.rmSync(snapshotPath(projectRoot), { force: true });
+  const lines = [
+    ...(sha ? [`✅ Committed the AIDB setup (${String(sha).slice(0, 7)}): ${plan.files.join(', ')}`] : ['✅ Nothing of the AIDB setup left to commit.']),
+    ...(sha ? [`${plan.events} new event(s) under .work/aidb/events; review them before you push.`] : []),
+    ...(plan.left.length ? [`Left for you to commit (they had changes before init): ${plan.left.join(', ')}`] : []),
+    nextLine(projectRoot),
+  ];
+  return { text: lines.join('\n'), data: { aidb: { commit: { ...plan, sha }, setup: setupStatus(projectRoot) } } };
+}
+
+const RUNNERS = { link: linkStep, init: initStep, sync: syncStep, commit: commitStep };
 
 // One step, or the overview when `step` is undefined.
 function runSetupStep(projectRoot, step, warn) {
-  if (step === undefined) return overview(projectRoot);
-  if (!RUNNERS[step]) throw new GpsError(`The ${step} step is not available yet.`);
-  return RUNNERS[step](projectRoot, warn);
+  return step === undefined ? overview(projectRoot) : RUNNERS[step](projectRoot, warn);
 }
 
-module.exports = { STEPS, SNAPSHOT, INIT_FILES, initFiles, setupStatus, runSetupStep, readSnapshot, snapshotPath, stepCommand, nextLine };
+module.exports = { STEPS, INIT_FILES, initFiles, setupStatus, commitPlan, runSetupStep, stepCommand };
