@@ -60,6 +60,30 @@
       "detail": {
         "tickets": 3
       }
+    },
+    {
+      "at": "2027-01-01T05:18:48.958Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/01-live-check-script.md",
+        "03-implement/01-live-check-script/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-live-check-script"
+      }
+    },
+    {
+      "at": "2027-01-01T05:33:06.501Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/01-live-check-script/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-live-check-script",
+        "commit": "79fb1c1"
+      }
     }
   ],
   "start_commit": "e5a49f67f3f86d90f4d0b5806260dfc18da28496",
@@ -69,5 +93,6 @@
     "base_branch": "main",
     "branch_created_at": "2027-01-01T05:18:35.927Z",
     "pr_url": null
-  }
+  },
+  "ship_mode": "delegate"
 }
