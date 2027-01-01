@@ -108,15 +108,39 @@
         "ticket": "02-purge-compact-scenario",
         "commit": "bc66aff"
       }
+    },
+    {
+      "at": "2027-01-01T05:40:43.049Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-live-run-and-evidence.md",
+        "03-implement/03-live-run-and-evidence/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-live-run-and-evidence"
+      }
+    },
+    {
+      "at": "2027-01-01T05:47:19.036Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/03-live-run-and-evidence/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-live-run-and-evidence",
+        "commit": "8ad4f15"
+      }
     }
   ],
   "start_commit": "e5a49f67f3f86d90f4d0b5806260dfc18da28496",
-  "current_phase": "ship",
+  "current_phase": "finish-pending",
   "git": {
     "branch": "test/multi-dev-aidb-merge-check",
     "base_branch": "main",
     "branch_created_at": "2027-01-01T05:18:35.927Z",
     "pr_url": null
   },
-  "ship_mode": "delegate"
+  "ship_mode": "inline"
 }
