@@ -84,6 +84,30 @@
         "ticket": "01-live-check-script",
         "commit": "79fb1c1"
       }
+    },
+    {
+      "at": "2027-01-01T05:33:07.215Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-purge-compact-scenario.md",
+        "03-implement/02-purge-compact-scenario/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-purge-compact-scenario"
+      }
+    },
+    {
+      "at": "2027-01-01T05:40:42.180Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-purge-compact-scenario/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-purge-compact-scenario",
+        "commit": "bc66aff"
+      }
     }
   ],
   "start_commit": "e5a49f67f3f86d90f4d0b5806260dfc18da28496",
