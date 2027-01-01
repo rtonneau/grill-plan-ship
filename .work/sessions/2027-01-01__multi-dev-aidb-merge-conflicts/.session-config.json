@@ -132,15 +132,48 @@
         "ticket": "03-live-run-and-evidence",
         "commit": "8ad4f15"
       }
+    },
+    {
+      "at": "2027-01-01T05:47:27.401Z",
+      "event": "changelog_written",
+      "phase": "finish-pending",
+      "detail": {
+        "bump": "patch"
+      }
+    },
+    {
+      "at": "2027-01-01T05:47:33.535Z",
+      "event": "pr_opened",
+      "phase": "finish-pending",
+      "detail": {
+        "url": "https://github.com/rtonneau/grill-plan-ship/pull/80"
+      }
+    },
+    {
+      "at": "2027-01-01T05:47:27.940Z",
+      "event": "session_finished",
+      "phase": "finished",
+      "files": [
+        "INDEX.md"
+      ]
     }
   ],
   "start_commit": "e5a49f67f3f86d90f4d0b5806260dfc18da28496",
-  "current_phase": "finish-pending",
+  "current_phase": "finished",
   "git": {
     "branch": "test/multi-dev-aidb-merge-check",
     "base_branch": "main",
     "branch_created_at": "2027-01-01T05:18:35.927Z",
-    "pr_url": null
+    "pr_url": "https://github.com/rtonneau/grill-plan-ship/pull/80"
   },
-  "ship_mode": "inline"
+  "ship_mode": "inline",
+  "changelog": {
+    "bump": "patch",
+    "floor": "patch",
+    "reason": null,
+    "bullets": 1,
+    "path": ".work/changelog/2027-01-01__multi-dev-aidb-merge-conflicts.md",
+    "written_at": "2027-01-01T05:47:27.396Z"
+  },
+  "finished_at": "2027-01-01T05:47:27.940Z"
 }
