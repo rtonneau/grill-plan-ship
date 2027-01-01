@@ -1,0 +1,73 @@
+{
+  "session_id": "2027-01-01__multi-dev-aidb-merge-conflicts",
+  "feature_name": "multi-dev-aidb-merge-conflicts",
+  "scratch_dir": ".scratch/tests/2027-01-01__multi-dev-aidb-merge-conflicts",
+  "created_at": "2027-01-01T04:25:56.389Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2027-01-01T04:25:56.389Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2027-01-01T05:17:26.245Z",
+      "event": "auto_started",
+      "phase": "grill",
+      "detail": {
+        "target": "finish",
+        "steps": "write:grill → plan → write:plan → ship → finish"
+      }
+    },
+    {
+      "at": "2027-01-01T05:17:42.097Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2027-01-01T05:17:42.534Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2027-01-01T05:18:35.927Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "test/multi-dev-aidb-merge-check",
+        "base": "main"
+      }
+    },
+    {
+      "at": "2027-01-01T05:18:36.192Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-live-check-script.md",
+        "02-plan/tickets/02-purge-compact-scenario.md",
+        "02-plan/tickets/03-live-run-and-evidence.md"
+      ],
+      "detail": {
+        "tickets": 3
+      }
+    }
+  ],
+  "start_commit": "e5a49f67f3f86d90f4d0b5806260dfc18da28496",
+  "current_phase": "ship",
+  "git": {
+    "branch": "test/multi-dev-aidb-merge-check",
+    "base_branch": "main",
+    "branch_created_at": "2027-01-01T05:18:35.927Z",
+    "pr_url": null
+  }
+}
