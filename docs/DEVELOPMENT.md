@@ -6,7 +6,10 @@
 npm test                                  # every tests/**/*.test.js
 node tests/check-skill-size.js --max 200  # the CI check: every SKILL.md at most 200 lines
 GPS_FUZZ_SEED=<n> npm test               # replay a fuzz seed (add GPS_FUZZ_RUNS=<n> for more inputs)
+node tests/live/multi-dev-aidb.js         # by hand: parallel sessions with the AIDB link on, merged three ways (needs aidb ≥ 0.5.0)
 ```
+
+`tests/live/` holds checks run by hand against real tools, never by `npm test` or CI. `multi-dev-aidb.js` (`--scenario <1-4>`, `--json`, `--dir`) builds throwaway clones with a scratch `AIDB_PATH` and reports the merge conflicts the AIDB link adds; rerun it after an aidb or gps change and record the result in `docs/COMPATIBILITY.md`.
 
 A nightly workflow (`.github/workflows/nightly.yml`) runs the suite daily with a fresh random fuzz seed and a large run count. On failure it opens or updates an issue labeled `nightly-failure` with the seed, the replay command and the run link; on success it closes that issue. Run it by hand with `workflow_dispatch`, optionally with a seed and run count.
 
@@ -29,7 +32,7 @@ docs/COMPATIBILITY.md      host capabilities and test evidence
 docs/decisions/            why gps works the way it does (e.g. effort hints stop at xhigh)
 docs/WORK-DIR.md           what other skills may do in .work/ (gps owns its sessions and config)
 docs/STATUS-JSON.md        the versioned JSON outside tools read (status.js --json, help.js --json)
-tests/                     one test per script (tests/lib/: one per lib), e2e and GitHub-flow tests
+tests/                     one test per script (tests/lib/: one per lib), e2e and GitHub-flow tests; tests/live/: by-hand checks
 ```
 
 ## Script contract

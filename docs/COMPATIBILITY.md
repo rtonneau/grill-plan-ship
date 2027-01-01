@@ -1,5 +1,22 @@
 # Compatibility and validation
 
+## Several developers with the AIDB link on — 2027-01-01
+
+Windows 11, Node 22.14.0, aidb 0.5.0 on the PATH, gps 4.4.0 (this checkout). **Live** run of `node tests/live/multi-dev-aidb.js` (and `--json`). It builds a local bare remote, two clones and one worktree in throwaway directories under the scratch dir, with a scratch `AIDB_PATH` for every aidb call. It drives real gps sessions through the scripts (start, grill, plan, tickets with a code commit, finish) and calls `aidb record` in place of the agent's MCP records. Scenarios 1–3 run twice, with the link off (the baseline) and with it on (`aidb init --repo`, `aidb.enabled`). A **new conflict** is one that appears only with the link on, or aidb failing to read a merge, or losing or duplicating events. Each developer adds a glossary term, so the baseline does touch a file both developers share.
+
+| Scenario | Evidence and result |
+|---|---|
+| 1. Two clones, parallel sessions, merged one after the other with `merge --no-ff` | **PASS (Live):** `.work/GLOSSARY.md` conflicts with the link off and with it on. No new conflict. aidb reads main after each merge and finds every decision exactly once. |
+| 1. The same with `merge --squash` and a commit | **PASS (Live):** same result. |
+| 1. The same with a rebase, then a fast-forward | **PASS (Live):** same result. |
+| 2. One developer, a session in the checkout and one with `start.js --worktree` | **PASS (Live):** only the glossary conflicts, with the link off and on. Events count once. |
+| 3. B pulls main after A's merge, rebases, records more, then finishes | **PASS (Live):** no conflict with the link off or on. Events count once. |
+| 4a. `aidb purge` of different events of one file on two branches (link on only) | **PASS (Live), README mismatch:** there is a content conflict when the purged lines are neighbours. aidb then refuses to read the file and names the line. With an unpurged line between them, git merges with no conflict. Both purges are kept and no text comes back. gps's next `chore(gps)` commit succeeds. |
+| 4b. `aidb compact` in two clones (link on only) | **PASS (Live), README mismatch:** there is a rename/rename conflict when one old file holds most events. With files of the same size, git merges with no conflict and keeps both compacted files. Events count once and gps's next commit succeeds. |
+| GitHub's merge buttons, the agent's judgment, Linux, macOS, Codex | **NOT TESTED:** merges are emulated with local git, and the script stands in for the agent. |
+
+**Result:** the AIDB link adds no merge conflict in any scenario. Every conflict seen with the link on also happens without it (gps's shared glossary, decision 0017), or is a documented purge or compact conflict. Each branch only adds its own event files. The purge and compact findings go the safe way: fewer conflicts than AIDB's README says, and no data loss. They are recorded in AIDB as problem #byiqbmpb on the README's wording, and nothing was changed.
+
 ## AIDB setup steps — 2026-12-31
 
 Windows 11, Node 22.14.0, aidb 0.5.0 on the PATH. **Live** run of the real `config.js` of this checkout in a throwaway git repository under the session's scratch dir. The repository had one commit, a committed gps session, an uncommitted edit to CLAUDE.md and the untracked `.gitignore` that `start.js` wrote. `AIDB_PATH` pointed at a scratch database, so the real per-user database was never touched.
