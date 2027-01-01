@@ -8,7 +8,7 @@
  * with the AIDB link on (repo database from `aidb init --repo`) that it does
  * not get with the link off?
  *
- * Each scenario runs twice, link off (the baseline) and on, each time in a new
+ * Scenarios 1-3 run twice, link off (the baseline) and on, each time in a new
  * project: a local bare remote, clones a and b (developers A and B) and, for
  * scenario 2, one extra worktree. Developers drive real gps sessions through
  * this checkout's scripts (start, grill, plan, a ticket with a code commit,
@@ -27,10 +27,20 @@
  * fresh clone of main checks that aidb reads the event files, that recall
  * finds every merged decision, and that each event counts once.
  *
+ * Scenario 4 runs link-on only (purge and compact need aidb) and compares
+ * what git does with AIDB's README ("Merge branches"):
+ *   4a. two branches purge different events of one committed event file, once
+ *       on neighbouring lines and once with a line between them;
+ *   4b. two clones run `aidb compact` on main, once with most events in one
+ *       file and once with event files of the same size.
+ * After each, the checks above and one more gps session, whose chore(gps)
+ * commit must take the new events.
+ *
  * Everything is built under .scratch/tests/<session-id>/ (or --dir). Every
  * aidb call gets a scratch AIDB_PATH; GPS_*, GIT_*, AIDB_* and CLAUDE* of the
  * caller's environment are dropped, and git reads a scratch global config.
- * Exit 0: no new conflict and no aidb read or count failure; 1 otherwise;
+ * Exit 0: no new conflict, no aidb read or count failure and no scenario 4
+ * finding (an outcome unlike the README, a failed check or gps commit); 1 otherwise;
  * 2 when it cannot run (aidb missing or older than 0.5.0, bad arguments).
  */
 
@@ -45,6 +55,7 @@ const TITLES = {
   1: 'two clones, parallel sessions merged into main one after the other',
   2: 'one developer, two parallel sessions (checkout + start.js --worktree)',
   3: 'B pulls main after A\'s merge, rebases the session branch, records more, finishes',
+  4: 'purge on two branches, compact in two clones (link on only, against AIDB\'s README)',
 };
 
 // Before helpers.js spawns anything: nothing of the caller's gps, git, aidb
@@ -56,7 +67,7 @@ const h = require('../helpers');
 
 function usage(message) {
   if (message) console.error(`❌ ${message}`);
-  console.error('Usage: node tests/live/multi-dev-aidb.js [--scenario <1|2|3>]... [--dir <path>] [--json]');
+  console.error('Usage: node tests/live/multi-dev-aidb.js [--scenario <1|2|3|4>]... [--dir <path>] [--json]');
   process.exit(2);
 }
 
@@ -73,8 +84,8 @@ function parseArgs(argv) {
       else opts.scenarios.push(...value.split(',').map(Number));
     } else usage(`Unknown argument ${arg}.`);
   }
-  if (opts.scenarios.some((n) => !TITLES[n])) usage('--scenario takes 1, 2 or 3.');
-  if (opts.scenarios.length === 0) opts.scenarios = [1, 2, 3];
+  if (opts.scenarios.some((n) => !TITLES[n])) usage('--scenario takes 1, 2, 3 or 4.');
+  if (opts.scenarios.length === 0) opts.scenarios = [1, 2, 3, 4];
   opts.scenarios = [...new Set(opts.scenarios)].sort();
   return opts;
 }
@@ -477,7 +488,163 @@ function scenario3(project) {
 
 const SCENARIOS = { 1: scenario1, 2: scenario2, 3: scenario3 };
 
+// ---------- scenario 4: purge and compact ----------
+
+const EVENTS = '.work/aidb/events';
+
+const eventFiles = (cwd) => fs.readdirSync(path.join(cwd, EVENTS)).sort().map((name) => ({
+  name, text: fs.readFileSync(path.join(cwd, EVENTS, name), 'utf-8'),
+}));
+
+function commitEvents(cwd, message) {
+  gitOk(cwd, ['add', '-A', '--', EVENTS]);
+  gitOk(cwd, ['commit', '-q', '-m', message]);
+}
+
+// A link-on project whose main holds one committed event file per entry of
+// `sizes`, with that many decisions. b is up to date.
+function seedProject(runDir, sizes) {
+  fs.mkdirSync(runDir, { recursive: true });
+  const project = setupProject(runDir, true);
+  const seed = makeSession('S', project.a, project.envA, { sessionId: 'seed' });
+  for (const size of sizes) {
+    for (let i = 0; i < size; i += 1) STEPS.decide(project, seed);
+    commitEvents(project.a, 'chore: seed events');
+  }
+  gitOk(project.a, ['push', '-q', 'origin', 'main']);
+  gitOk(project.b, ['pull', '-q', '--ff-only']);
+  return { project, decisions: seed.decisions, fileIds: eventsAt(project.a, 'HEAD').ids };
+}
+
+// git merge `ref`: the CONFLICT lines git printed and the unmerged paths.
+function mergeSeen(cwd, ref) {
+  const res = gitRun(cwd, ['merge', '--no-ff', '-m', `Merge ${ref}`, ref]);
+  const seen = `${res.out}\n${res.err}`.split('\n').filter((l) => l.startsWith('CONFLICT'));
+  const unmerged = conflicted(cwd).map((c) => c.path);
+  if (res.code !== 0 && unmerged.length === 0) throw new Error(`git merge ${ref} failed in ${cwd}: ${res.err || res.out}`);
+  return { seen, unmerged };
+}
+
+// "Keep the purged version of each line and remove the conflict markers."
+function keepPurged(file) {
+  const lines = new Map();
+  for (const line of fs.readFileSync(file, 'utf-8').split('\n')) {
+    if (!line.startsWith('{')) continue;
+    const event = JSON.parse(line);
+    if (event.purged || !lines.has(event.id)) lines.set(event.id, line);
+  }
+  fs.writeFileSync(file, `${[...lines.values()].join('\n')}\n`);
+}
+
+// After the merge is committed in `cwd`: a developer there starts another gps
+// session, records and saves the plan; gps's chore(gps) commit must take the
+// new events and leave none behind.
+function nextGpsCommit(project, cwd, env) {
+  const name = 'gps\'s next chore(gps) commit takes the events';
+  try {
+    const before = gitOk(cwd, ['rev-parse', 'HEAD']);
+    const s = makeSession('N', cwd, env);
+    for (const step of ['start', 'grill', 'decide', 'plan']) STEPS[step](project, s);
+    const committed = gitOk(cwd, ['log', '--format=', '--name-only', '--grep=^chore(gps)', `${before}..HEAD`, '--', EVENTS]);
+    const left = gitOk(cwd, ['status', '--porcelain', '--untracked-files=all', '--', '.work/aidb']);
+    const ok = committed !== '' && left === '';
+    return { name, ok, detail: ok ? '' : `committed: ${committed || 'none'}; left: ${left || 'none'}` };
+  } catch (err) {
+    return { name, ok: false, detail: String(err.message).split('\n').slice(0, 2).join(' ') };
+  }
+}
+
+function purgeCase(runDir, title, purged) {
+  const { project, decisions, fileIds } = seedProject(runDir, [3]);
+  const file = eventFiles(project.a).find((f) => f.text.includes(decisions[0].token));
+  if (!decisions.every((d) => file.text.includes(d.id))) throw new Error('the seeded events are not in one file');
+  const targets = purged.map((i) => decisions[i]);
+  [[project.a, project.envA, 'purge-a'], [project.b, project.envB, 'purge-b']].forEach(([cwd, env, branch], i) => {
+    gitOk(cwd, ['switch', '-q', '-c', branch, 'main']);
+    assertOwnAidb(cwd, env);
+    const res = aidbRun(cwd, env, ['purge', targets[i].id, '--yes']);
+    if (res.code !== 0) throw new Error(`aidb purge ${targets[i].id} failed: ${res.err}`);
+    commitEvents(cwd, `chore: ${branch}`);
+    gitOk(cwd, ['push', '-q', 'origin', branch]);
+  });
+  const m = clone(project.remote, path.join(runDir, 'm'), 'Maintainer');
+  const envM = { AIDB_PATH: path.join(runDir, 'aidb', 'm.db') };
+  assertOwnAidb(m, envM);
+  gitOk(m, ['merge', '-q', '--no-ff', '-m', 'Merge purge-a', 'origin/purge-a']);
+  const { seen, unmerged } = mergeSeen(m, 'origin/purge-b');
+  const target = `${EVENTS}/${file.name}`;
+  const matches = unmerged.length === 1 && unmerged[0] === target && seen.some((l) => l.startsWith('CONFLICT (content)'));
+  const checks = [];
+  if (unmerged.length) {
+    const read = aidbRun(m, envM, ['overview']);
+    checks.push({
+      name: 'aidb refuses to read the conflicted file and names the line',
+      ok: read.code !== 0 && read.err.includes(file.name) && /line \d+/.test(read.err),
+      detail: read.code === 0 ? 'aidb read it' : read.err.split('\n')[0],
+    });
+    if (unmerged.length !== 1 || unmerged[0] !== target) throw new Error(`unexpected conflicts: ${unmerged.join(', ')}`);
+    keepPurged(path.join(m, target));
+    gitOk(m, ['add', '--', target]);
+    gitOk(m, ['commit', '-q', '--no-edit']);
+  }
+  const back = eventFiles(m).map((f) => f.text).join('');
+  const kept = targets.filter((d) => back.includes(d.token));
+  checks.push({ name: 'both purged texts are gone from the merged files', ok: kept.length === 0, detail: kept.map((d) => d.id).join(', ') });
+  const aidb = checkAidb(m, 'the merge', 'purge', { decisions: decisions.filter((d) => !targets.includes(d)), fileIds });
+  gitOk(m, ['push', '-q', 'origin', 'main']);
+  gitOk(project.a, ['switch', '-q', 'main']);
+  gitOk(project.a, ['pull', '-q', '--ff-only']);
+  checks.push(nextGpsCommit(project, project.a, project.envA));
+  return { case: title, readme: `a content conflict in ${target}`, seen, matches, checks, aidb };
+}
+
+function compactCase(runDir, title, sizes) {
+  const { project, decisions, fileIds } = seedProject(runDir, sizes);
+  for (const [cwd, env] of [[project.a, project.envA], [project.b, project.envB]]) {
+    assertOwnAidb(cwd, env);
+    const res = aidbRun(cwd, env, ['compact']);
+    if (res.code !== 0) throw new Error(`aidb compact failed in ${cwd}: ${res.err}`);
+    gitOk(cwd, ['commit', '-q', '-m', 'chore: compact the aidb event files']);
+  }
+  gitOk(project.a, ['push', '-q', 'origin', 'main']);
+  gitOk(project.b, ['fetch', '-q', 'origin']);
+  const { seen, unmerged } = mergeSeen(project.b, 'origin/main');
+  const matches = seen.some((l) => l.startsWith('CONFLICT (rename/rename)'));
+  if (unmerged.length) {
+    const other = unmerged.filter((p) => !p.startsWith(`${EVENTS}/`));
+    if (other.length) throw new Error(`unexpected conflicts: ${other.join(', ')}`);
+    // "Keep both new files."
+    commitEvents(project.b, 'Merge origin/main');
+  }
+  const files = eventFiles(project.b);
+  const all = parseEvents(files);
+  const checks = [{
+    name: 'both compacted files are kept',
+    ok: all.duplicates > 0 && files.length === 2,
+    detail: `${files.length} event file(s), ${all.duplicates} duplicate line(s)`,
+  }];
+  const aidb = checkAidb(project.b, 'the merge', 'compact', { decisions, fileIds });
+  checks.push(nextGpsCommit(project, project.b, project.envB));
+  return { case: title, readme: 'a rename conflict', seen, matches, checks, aidb };
+}
+
+function scenario4(root) {
+  const cases = [
+    ['4a purge, neighbouring lines', purgeCase, [0, 1]],
+    ['4a purge, a line between them', purgeCase, [0, 2]],
+    ['4b compact, most events in one file (5 + 1)', compactCase, [5, 1]],
+    ['4b compact, files of the same size (1 + 1 + 1)', compactCase, [1, 1, 1]],
+  ];
+  return cases.map(([title, run, arg], i) => {
+    progress(`Scenario ${title}...`);
+    const result = run(path.join(root, `s4-${i + 1}`), title, arg);
+    result.ok = result.matches && result.checks.every((c) => c.ok) && result.aidb.ok;
+    return result;
+  });
+}
+
 function runScenario(n, root) {
+  if (n === 4) return { scenario: n, title: TITLES[n], cases: scenario4(root), modes: [] };
   const runs = {};
   for (const link of [false, true]) {
     const label = link ? 'on' : 'off';
@@ -511,10 +678,25 @@ function runScenario(n, root) {
 
 const list = (paths) => (paths.length ? paths.join(', ') : 'none');
 
+function aidbLine(a) {
+  const count = a.count ? ` [${a.count.aidb} events = ${a.count.fileEvents} in files + ${a.count.commits} commits; `
+    + `${a.count.duplicateLines} duplicate line(s)]` : '';
+  return `aidb after ${a.after}: ${a.ok ? 'ok' : `FAIL: ${a.problems.join('; ')}`}${count}`;
+}
+
 function report(result) {
   const lines = [`Multi-developer gps + AIDB merge check (${result.aidbVersion}, node ${process.version})`, `Dir: ${result.dir}`];
   for (const s of result.scenarios) {
     lines.push('', `Scenario ${s.scenario}: ${s.title}`);
+    if (s.cases) {
+      for (const c of s.cases) {
+        lines.push(`  ${c.case}:`, `    README: ${c.readme}`, `    git: ${c.seen.length ? c.seen.join(' | ') : 'merged without a conflict'}`,
+          `    matches the README: ${c.matches ? 'yes' : 'NO'}`);
+        for (const k of c.checks) lines.push(`    ${k.name}: ${k.ok ? 'ok' : 'FAIL'}${k.detail ? ` (${k.detail})` : ''}`);
+        lines.push(`    ${aidbLine(c.aidb)}`);
+      }
+      continue;
+    }
     for (const label of ['off', 'on']) {
       const run = s.runs[label];
       lines.push(`  Link ${label}: files more than one merged branch brought to main: ${list(run.touched.shared)}`);
@@ -528,16 +710,13 @@ function report(result) {
         lines.push(`    link ${label}: ${list(details)}`);
       }
       lines.push(`    new with the link on: ${list(m.newConflicts)}`);
-      for (const a of m.aidb) {
-        const count = a.count ? ` [${a.count.aidb} events = ${a.count.fileEvents} in files + ${a.count.commits} commits; `
-          + `${a.count.duplicateLines} duplicate line(s)]` : '';
-        lines.push(`    aidb after ${a.after}: ${a.ok ? 'ok' : `FAIL: ${a.problems.join('; ')}`}${count}`);
-      }
+      for (const a of m.aidb) lines.push(`    ${aidbLine(a)}`);
     }
   }
   lines.push('', result.ok
-    ? '✅ No new conflict with the link on, and aidb read and counted every merge.'
-    : `❌ ${result.newConflicts} new conflict(s), ${result.aidbFailures} aidb read/count failure(s).`);
+    ? '✅ No new conflict with the link on, aidb read and counted every merge, and no scenario 4 finding.'
+    : `❌ ${result.newConflicts} new conflict(s), ${result.aidbFailures} aidb read/count failure(s), `
+      + `${result.findings} scenario 4 finding(s).`);
   return lines.join('\n');
 }
 
@@ -566,7 +745,11 @@ function main() {
   const scenarios = opts.scenarios.map((n) => runScenario(n, root));
   const newConflicts = scenarios.reduce((n, s) => n + s.modes.reduce((k, m) => k + m.newConflicts.length, 0), 0);
   const aidbFailures = scenarios.reduce((n, s) => n + s.modes.reduce((k, m) => k + m.aidb.filter((a) => !a.ok).length, 0), 0);
-  const result = { aidbVersion, node: process.version, dir: root, scenarios, newConflicts, aidbFailures, ok: newConflicts === 0 && aidbFailures === 0 };
+  const findings = scenarios.reduce((n, s) => n + (s.cases || []).filter((c) => !c.ok).length, 0);
+  const result = {
+    aidbVersion, node: process.version, dir: root, scenarios, newConflicts, aidbFailures, findings,
+    ok: newConflicts === 0 && aidbFailures === 0 && findings === 0,
+  };
   fs.writeFileSync(path.join(root, 'result.json'), `${JSON.stringify(result, null, 2)}\n`);
   console.log(opts.json ? JSON.stringify(result, null, 2) : report(result));
   process.exit(result.ok ? 0 : 1);
