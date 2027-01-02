@@ -135,15 +135,39 @@
         "ticket": "03-draft-before-approval",
         "commit": "9f2669b"
       }
+    },
+    {
+      "at": "2027-01-02T11:49:56.750Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/04-live-approval-run.md",
+        "03-implement/04-live-approval-run/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-live-approval-run"
+      }
+    },
+    {
+      "at": "2027-01-02T11:57:51.478Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/04-live-approval-run/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-live-approval-run",
+        "commit": "e22a158"
+      }
     }
   ],
   "start_commit": "ad59e0ee322ed368d0d3b9d7882d30a6dc56de0f",
-  "current_phase": "ship",
+  "current_phase": "finish-pending",
   "git": {
     "branch": "feat/session-texts",
     "base_branch": "main",
     "branch_created_at": "2027-01-02T10:59:53.955Z",
     "pr_url": null
   },
-  "ship_mode": "inline"
+  "ship_mode": "delegate"
 }
