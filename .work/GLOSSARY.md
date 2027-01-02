@@ -67,6 +67,18 @@ _Avoid_: billing mode
 How much process a session gets, judged by the agent at `/gps start` and written on the resume's `**Size:**` line: `Small`, `Standard` or `High-risk` (decision 0013).
 _Avoid_: complexity, tier (a tier is a model class)
 
+**Draft**:
+A design or a plan with its tickets that is written to the session's write payload and not saved yet. It is a draft even while it does not pass the checks.
+_Avoid_: payload (that is the file format), proposal
+
+**Draft fingerprint**:
+A short code computed from a Draft that changes whenever the Draft changes, so that an approval can be tied to the exact text.
+_Avoid_: version, revision
+
+**Approval gate**:
+The point where a Draft is saved only after the user approves it: every design except in Small work, and the plan of High-risk work. A command that saves the waiting Draft counts as the approval.
+_Avoid_: sign-off, review (that is a role's work)
+
 **Review policy**:
 The project's `review` setting in `.work/gps-config.json`, one value per review point: `review.ticket` (`risk`|`strict`|`off`), `review.plan` (`auto`|`always`|`off`), `review.branch` (`typed`|`risk`|`always`). A typed flag or an explicit user requirement overrides it.
 _Avoid_: review mode, review level

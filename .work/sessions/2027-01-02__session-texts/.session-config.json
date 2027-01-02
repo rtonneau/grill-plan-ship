@@ -1,0 +1,65 @@
+{
+  "session_id": "2027-01-02__session-texts",
+  "feature_name": "session-texts",
+  "scratch_dir": ".scratch/tests/2027-01-02__session-texts",
+  "created_at": "2027-01-02T10:31:51.305Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2027-01-02T10:31:51.305Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2027-01-02T10:54:55.816Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2027-01-02T10:54:56.425Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2027-01-02T10:59:53.955Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "feat/session-texts",
+        "base": "main"
+      }
+    },
+    {
+      "at": "2027-01-02T10:59:54.393Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-check-and-guard-a-draft.md",
+        "02-plan/tickets/02-session-texts-command.md",
+        "02-plan/tickets/03-draft-before-approval.md",
+        "02-plan/tickets/04-live-approval-run.md"
+      ],
+      "detail": {
+        "tickets": 4
+      }
+    }
+  ],
+  "start_commit": "ad59e0ee322ed368d0d3b9d7882d30a6dc56de0f",
+  "current_phase": "ship",
+  "git": {
+    "branch": "feat/session-texts",
+    "base_branch": "main",
+    "branch_created_at": "2027-01-02T10:59:53.955Z",
+    "pr_url": null
+  }
+}
