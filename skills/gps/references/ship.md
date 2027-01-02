@@ -4,7 +4,7 @@
 
 ## Before the loop
 
-1. **Save the plan if pending:** `write-prepare.js`. Plan pending: finish `references/write.md` steps 2–3 and relay its `✅`/`🌿` lines. Grill pending or no plan: suggest `/gps plan` and stop.
+1. **Save the plan if pending:** `write-prepare.js`. Plan pending: finish `references/write.md` steps 2–3 (a typed `/gps ship` approves a plan draft that waits) and relay its `✅`/`🌿` lines. Grill pending or no plan: suggest `/gps plan` and stop.
 2. **Queue:** `ticket-queue.js --host <claude|codex>` plus any typed or `/gps auto` `--inline`, `--delegate`, `--headless` and `--auth`. Relay it. On `❌`, start no ticket. All done: go to *When all are done*.
 
 ## The loop, one ticket at a time

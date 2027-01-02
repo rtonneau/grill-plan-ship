@@ -12,6 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync, execFileSync } = require('child_process');
+const { snapshot } = require('./helpers');
 
 const SCRIPTS = path.join(__dirname, '..', 'skills', 'gps', 'scripts');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gps-ghflow-'));
@@ -95,6 +96,14 @@ const readConfig = (configPath) => JSON.parse(fs.readFileSync(configPath, 'utf-8
 const sectionsText = (target, problem) => '**Size:** Standard\n\n' + target.sections
   .map((h) => `## ${h}\n\n${h === 'Problem Statement' ? problem : `${h}: approved.`}\n`).join('\n');
 
+// --check on the pending draft: no gh call, no branch, no changed file.
+function checkWritesNothing() {
+  const before = [ghCalls().length, git('for-each-ref'), git('branch', '--show-current'), snapshot(root).files];
+  const data = JSON.parse(ok('write-apply.js', '--check', '--json').out);
+  assert.deepStrictEqual([ghCalls().length, git('for-each-ref'), git('branch', '--show-current'), snapshot(root).files], before);
+  return data;
+}
+
 // A plan payload: the fields except Branch, the branch line, the sections, one ticket.
 const planPayload = (target, branchLine, slug) =>
   target.fields.filter((f) => f !== 'Branch').map((label) => `**${label}:** 1 day\n`).join('') +
@@ -123,6 +132,7 @@ function startIssueSession(title, problem) {
   const session = currentSession();
   const grill = JSON.parse(ok('write-prepare.js', '--json').out);
   fs.writeFileSync(grill.payloadPath, sectionsText(grill, problem));
+  assert.strictEqual(checkWritesNothing().target, 'design');
   ok('write-apply.js');
   return session;
 }
@@ -207,6 +217,7 @@ assert.ok(!fs.existsSync(ticketsDir), 'nothing written');
 // Valid branch -> created from develop, recorded, tickets written.
 const developHead = git('rev-parse', 'develop');
 fs.writeFileSync(target.payloadPath, planPayload(target, '**Branch:** feat/search-filters\n', 'filters'));
+assert.strictEqual(checkWritesNothing().target, 'plan');
 res = ok('write-apply.js');
 assert.match(res.out, /Working on branch feat\/search-filters \(from develop\)/);
 assert.match(res.out, /🗂️ {2}Session record committed/);

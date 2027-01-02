@@ -7,7 +7,7 @@
  * output saved and prints the payload skeleton for it: header fields,
  * "## " sections and (plan) a ticket block, each gap marked with
  * <!-- gps:fill … -->. Claude writes the filled skeleton to the printed
- * payload path; write-apply.js turns it into the phase's files. On the plan
+ * payload path; write-apply.js checks it (--check), then turns it into the phase's files. On the plan
  * phase of a GitHub project the skeleton also asks for the session branch.
  * Nothing pending is not an error: it says what to run instead.
  */
@@ -64,13 +64,13 @@ main({
     const lines = [
       `Pending: the ${result.target} phase of ${sessionId}.`,
       existingPayload
-        ? `A payload from an earlier run is at ${payloadPath}: fix it in place (Read, then Edit) instead of starting over.`
+        ? `A draft is already at ${payloadPath}: keep it, and fix it in place (Read, then Edit) where it needs a change.`
         : `Write the payload to ${payloadPath} in one Write call.`,
-      'Transcribe what was agreed in this conversation into the skeleton below: replace every <!-- gps:fill … --> marker, '
+      'Write what was settled with the user into the skeleton below: replace every <!-- gps:fill … --> marker, '
         + 'and keep the headings and their order.',
     ];
     if (result.target === 'plan') {
-      lines.push('Repeat the ticket block once per approved ticket, renaming 01-<slug> (NN-<slug>, lowercase a-z 0-9 with -, _ or . between). '
+      lines.push('Repeat the ticket block once per ticket, renaming 01-<slug> (NN-<slug>, lowercase a-z 0-9 with -, _ or . between). '
         + 'Its **Model:** line takes one value, or delete the line for inherit.');
     }
     if (specMode) {
@@ -79,7 +79,7 @@ main({
         + `(living specs: ${capabilities.join(', ') || 'none yet'}). `
         + 'For no spec change, delete the block and add `**Spec:** No spec change: <reason>` before the first ## heading. Small work may omit both.');
     }
-    lines.push(`Then run write-apply.js.`, '', '````markdown', skeleton.trimEnd(), '````');
+    lines.push('Then run write-apply.js --check: it saves nothing and prints what comes next (the approval question, or the save).', '', '````markdown', skeleton.trimEnd(), '````');
 
     return {
       text: lines.join('\n'),

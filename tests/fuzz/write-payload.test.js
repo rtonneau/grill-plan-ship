@@ -122,7 +122,9 @@ fuzzTest('write-payload: validation and rendering', ({ forAll }) => {
     assert.ok(out.endsWith('\n'));
     // An unclosed fence in a body (reported by parsePayload) would swallow the headings after it on a re-read.
     if (parsed.errors.length === 0) {
-      assert.deepStrictEqual(splitSections(out).sections.map((s) => s.heading), expectedHeadings(PHASE_TEXT[phase]));
+      const given = new Set(parsed.sections.map((s) => s.heading)); // a section the payload lacks is left out
+      assert.deepStrictEqual(splitSections(out).sections.map((s) => s.heading), expectedHeadings(PHASE_TEXT[phase]).filter((x) => given.has(x)));
+      assert.ok(!out.includes('\n\nundefined\n'));
     }
   });
 

@@ -98,15 +98,18 @@ function busyBranchOwner(sessionsDir) {
 // Reads .current-session and checks it. Never falls back to another
 // session, except one case (ADR 0002): with no pointer file, the single
 // unfinished session that owns the checked-out branch becomes current, as
-// when a stacked session's finish, merged into this branch, deleted it. Returns { sessionId, problem } where problem is one of
+// when a stacked session's finish, merged into this branch, deleted it.
+// With `readOnly` that session is returned without writing the pointer.
+// Returns { sessionId, problem } where problem is one of
 // null | 'no-sessions' | 'no-pointer' | 'invalid-pointer' |
 // 'missing-session' | 'finished-session'.
-function resolveCurrentPointer(sessionsDir) {
+function resolveCurrentPointer(sessionsDir, { readOnly = false } = {}) {
   const sessionId = readCurrentPointer(sessionsDir);
   // A pointer with no session directory may name a session committed on
   // another branch, so it is checked before "no sessions".
   if (sessionId === null) {
     const owner = busyBranchOwner(sessionsDir);
+    if (owner && readOnly) return { sessionId: owner.sessionId, problem: null };
     if (owner) {
       setCurrentSession(sessionsDir, owner.sessionId);
       warn(`No current session was selected: restored ${owner.sessionId}, the unfinished session on the checked-out branch ${owner.branch}.`);
@@ -155,10 +158,11 @@ function pointerError(sessionsDir, { problem, pointer }) {
 }
 
 // Resolves the current session for a handler, or throws a GpsError with a
-// recovery hint. Returns paths plus the parsed config.
-function resolveSession(projectRoot) {
+// recovery hint. Returns paths plus the parsed config. `readOnly` is
+// resolveCurrentPointer's.
+function resolveSession(projectRoot, { readOnly = false } = {}) {
   const sessionsDir = sessionsDirOf(projectRoot);
-  const pointer = resolveCurrentPointer(sessionsDir);
+  const pointer = resolveCurrentPointer(sessionsDir, { readOnly });
   if (pointer.problem) throw pointerError(sessionsDir, pointer);
   const { sessionId } = pointer;
 

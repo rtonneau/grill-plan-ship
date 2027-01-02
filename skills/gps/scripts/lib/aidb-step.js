@@ -11,11 +11,9 @@ const path = require('path');
 const { toLines } = require('./guard');
 const { fenceTracker } = require('./ticket-model');
 const { readSessionDeltas } = require('./spec-store');
+const { parseWorkSize } = require('./work-size');
 
 const FILL_RE = /<!--\s*gps:fill\b/;
-// aidb takes these words, followed by nothing, a space or punctuation.
-const SIZE_RE = /^(small|standard|high-risk)(?=$|[\s.,;:(\u2013\u2014])/i;
-const SIZES = { small: 'Small', standard: 'Standard', 'high-risk': 'High-risk' };
 
 // The text trimmed, or null when it is empty or still holds a template marker.
 function filled(text) {
@@ -38,10 +36,10 @@ function readResume(sessionDir) {
     else if (!code && line.startsWith('# Session:')) title = filled(line.slice('# Session:'.length));
     else if (!code && line.startsWith('**Size:**')) size = filled(line.slice('**Size:**'.length));
   }
-  const word = size && size.match(SIZE_RE);
+  const parsed = parseWorkSize(size); // the words aidb takes
   const why = filled(reason.join('\n'));
   return {
-    size: word ? SIZES[word[1].toLowerCase()] + size.slice(word[1].length) : null,
+    size: parsed ? parsed.size + parsed.note : null,
     design: title && why ? { title, reason: why } : null,
   };
 }

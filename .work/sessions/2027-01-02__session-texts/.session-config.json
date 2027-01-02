@@ -1,0 +1,206 @@
+{
+  "session_id": "2027-01-02__session-texts",
+  "feature_name": "session-texts",
+  "scratch_dir": ".scratch/tests/2027-01-02__session-texts",
+  "created_at": "2027-01-02T10:31:51.305Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2027-01-02T10:31:51.305Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2027-01-02T10:54:55.816Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2027-01-02T10:54:56.425Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2027-01-02T10:59:53.955Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "feat/session-texts",
+        "base": "main"
+      }
+    },
+    {
+      "at": "2027-01-02T10:59:54.393Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-check-and-guard-a-draft.md",
+        "02-plan/tickets/02-session-texts-command.md",
+        "02-plan/tickets/03-draft-before-approval.md",
+        "02-plan/tickets/04-live-approval-run.md"
+      ],
+      "detail": {
+        "tickets": 4
+      }
+    },
+    {
+      "at": "2027-01-02T10:59:55.616Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/01-check-and-guard-a-draft.md",
+        "03-implement/01-check-and-guard-a-draft/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-check-and-guard-a-draft"
+      }
+    },
+    {
+      "at": "2027-01-02T11:08:14.196Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/01-check-and-guard-a-draft/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-check-and-guard-a-draft",
+        "commit": "7b98277"
+      }
+    },
+    {
+      "at": "2027-01-02T11:08:15.236Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-session-texts-command.md",
+        "03-implement/02-session-texts-command/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-session-texts-command"
+      }
+    },
+    {
+      "at": "2027-01-02T11:13:44.919Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-session-texts-command/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-session-texts-command",
+        "commit": "1210c73"
+      }
+    },
+    {
+      "at": "2027-01-02T11:13:45.905Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-draft-before-approval.md",
+        "03-implement/03-draft-before-approval/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-draft-before-approval"
+      }
+    },
+    {
+      "at": "2027-01-02T11:15:01.451Z",
+      "event": "auto_started",
+      "phase": "ship",
+      "detail": {
+        "target": "finish",
+        "steps": "ship → finish",
+        "shipMode": "delegate",
+        "review": true
+      }
+    },
+    {
+      "at": "2027-01-02T11:45:32.199Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/03-draft-before-approval/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-draft-before-approval",
+        "commit": "9f2669b"
+      }
+    },
+    {
+      "at": "2027-01-02T11:49:56.750Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/04-live-approval-run.md",
+        "03-implement/04-live-approval-run/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-live-approval-run"
+      }
+    },
+    {
+      "at": "2027-01-02T11:57:51.478Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/04-live-approval-run/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "04-live-approval-run",
+        "commit": "e22a158"
+      }
+    },
+    {
+      "at": "2027-01-02T12:02:24.912Z",
+      "event": "changelog_written",
+      "phase": "finish-pending",
+      "detail": {
+        "bump": "minor"
+      }
+    },
+    {
+      "at": "2027-01-02T12:04:15.435Z",
+      "event": "pr_opened",
+      "phase": "finish-pending",
+      "detail": {
+        "url": "https://github.com/rtonneau/grill-plan-ship/pull/82"
+      }
+    },
+    {
+      "at": "2027-01-02T12:04:08.322Z",
+      "event": "session_finished",
+      "phase": "finished",
+      "files": [
+        "INDEX.md"
+      ]
+    }
+  ],
+  "start_commit": "ad59e0ee322ed368d0d3b9d7882d30a6dc56de0f",
+  "current_phase": "finished",
+  "git": {
+    "branch": "feat/session-texts",
+    "base_branch": "main",
+    "branch_created_at": "2027-01-02T10:59:53.955Z",
+    "pr_url": "https://github.com/rtonneau/grill-plan-ship/pull/82"
+  },
+  "ship_mode": "delegate",
+  "changelog": {
+    "bump": "minor",
+    "floor": "minor",
+    "reason": null,
+    "bullets": 6,
+    "path": ".work/changelog/2027-01-02__session-texts.md",
+    "written_at": "2027-01-02T12:02:24.905Z"
+  },
+  "finished_at": "2027-01-02T12:04:08.322Z"
+}

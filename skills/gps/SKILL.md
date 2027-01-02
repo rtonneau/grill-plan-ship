@@ -19,6 +19,7 @@ allowed-tools:
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/plan.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/release.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/scout-merge.js *)
+  - Bash(node ${CLAUDE_SKILL_DIR}/scripts/session-texts.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/set-current.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/spec.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/start.js *)
@@ -47,7 +48,7 @@ Turn a request into verified, delivered code, with as much process as the work d
 | `/gps status` | Sessions, seeds, current phase and handoff, next command | `references/status.md` |
 | `/gps clean [id...]` | Delete sessions or drop seeds, after confirmation | `references/clean.md` |
 | `/gps config [--rescan\|--enable-aidb]` | Show or re-detect the project's GitHub flag, or set AIDB up step by step | `references/config.md` |
-| `/gps write` | Save the approved grill or plan to disk | `references/write.md` |
+| `/gps write` | Save the drafted design or plan to disk | `references/write.md` |
 | `/gps plan` | Save the grill if pending, start the plan, draft tickets | `references/plan.md` |
 | `/gps ship [N] [--inline\|--delegate] [--headless] [--auth <subscription\|api-key>]` | Save the plan if pending, implement every remaining ticket (or only ticket N), inline or delegated (opt-in: headless `claude -p`) | `references/ship.md` |
 | `/gps finish [--review]` | Close the session: check leftovers, INDEX.md, PR (`--review`: a read-only review of the whole branch first) | `references/finish.md` |
@@ -72,7 +73,7 @@ Read the command's references file before acting, on every run: script flags cha
 
 - **Yours:** facts the code can answer, implementation choices, debugging, retries, and recovery. Decide them, and state any choice the user may want to know in one line.
 - **The user's:** product decisions, ambiguous scope, and irreversible or outward actions not already requested. A typed command is the go-ahead for what its reference describes.
-- **Host question rule:** ask with the host's question tool (Claude Code: `AskUserQuestion`, at most 4 questions, recommended answer first; Codex: inspect the tool and its mode, else concise numbered questions) and wait for the answer. Every question for the user goes through it, grill questions included, with concrete options instead of an open prompt (free text via "Other"). Write questions in chat only when the host has no question tool or the current mode disables it. Questions never stand in for a sandbox approval.
+- **Host question rule:** ask with the host's question tool (Claude Code: `AskUserQuestion`, at most 4 questions, recommended answer first; Codex: inspect the tool and its mode, else concise numbered questions) and wait for the answer. Every question for the user goes through it, grill questions included, with concrete options instead of an open prompt (free text via "Other"). Write questions in chat only when the host has no question tool or the current mode disables it. The approval of a draft has its own exact wording (`references/write.md`). Questions never stand in for a sandbox approval.
 - **Permissions:** work inside the host's sandbox and approvals. Report a denial with the exact action, and request approval through the host.
 
 ## State

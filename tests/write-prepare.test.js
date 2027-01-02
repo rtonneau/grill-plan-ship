@@ -52,7 +52,7 @@ const GRILL_SECTIONS = [
   assert.strictEqual(plan.ticketSeparator, '--- ticket: NN-<slug> ---');
   assert.doesNotMatch(plan.skeleton, /Estimated effort/);
   assert.match(plan.skeleton, /\n--- ticket: 01-<slug> ---\n\n\*\*Model:\*\* <!-- gps:fill fast \| medium \| heavy \| inherit -->/);
-  assert.match(h.ok(root, 'write-prepare.js').out, /Repeat the ticket block once per approved ticket/);
+  assert.match(h.ok(root, 'write-prepare.js').out, /Repeat the ticket block once per ticket[\s\S]*Then run write-apply\.js --check: it saves nothing/);
 
   // A payload left from an earlier run is flagged.
   fs.writeFileSync(plan.payloadPath, 'old');

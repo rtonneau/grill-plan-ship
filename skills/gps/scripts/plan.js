@@ -37,14 +37,14 @@ main({
       throw new GpsError(
         `A plan already exists for ${sessionId}; nothing was changed.`,
         pending
-          ? 'Run /gps write (or /gps ship) to save the approved plan and tickets.'
+          ? 'Run /gps write (or /gps ship) to save the plan draft and its tickets.'
           : 'The plan is written. Run /gps ship to implement its tickets, or /gps status.'
       );
     }
     if (placeholderTester(sessionDir)(fs.readFileSync(resumePath, 'utf-8'))) {
       throw new GpsError(
         'resume.md still contains unfilled placeholders.',
-        `Save the approved grill first (write-prepare.js, then write-apply.js fills ${resumePath}).`
+        `Save the grill first (write-prepare.js, write-apply.js --check, the approval question when it prints one, then write-apply.js --draft <fingerprint> fills ${resumePath}).`
       );
     }
 
@@ -61,7 +61,7 @@ main({
       text: `✅ Plan started for ${sessionId}: ${planPath}\n`
         + `Plan check: ${planCheck}\n`
         + (recall ? `${recall}\n` : '')
-        + 'Next: draft the tickets; /gps ship saves and implements them.',
+        + 'Next: draft the tickets into the write payload (write-prepare.js) and check it: write-apply.js --check prints what comes next (the approval question, or /gps ship).',
       data: { sessionId, planPath, resumePath, review: { plan: planCheck } },
     };
   },

@@ -10,7 +10,7 @@ const { initSession } = require('../skills/gps/scripts/lib/session-init');
   const root = h.tempProject();
   const res = h.ok(root, 'start.js', ['feat']);
   assert.match(res.out, /✅ Session started: \d{4}-\d{2}-\d{2}__feat\n/);
-  assert.match(res.out, /\nNext: run the grill/);
+  assert.match(res.out, /\nNext: run the grill[^\n]*write the draft \(write-prepare\.js\) and check it \(write-apply\.js --check\), which prints the approval question/);
   const id = h.currentSession(root);
   assert.match(id, /^\d{4}-\d{2}-\d{2}__feat$/);
   assert.ok(fs.existsSync(path.join(root, '.scratch', 'tests', id)));

@@ -306,4 +306,84 @@ for (const phase of ['grill', 'plan']) {
   assert.ok(!fs.existsSync(path.join(h.sessionDir(off), '01-grill', 'spec')));
 }
 
+{
+  // --check: the same verdict as a save, nothing written; --draft saves only the draft it names.
+  const root = h.gitProject('gps-check-');
+  h.ok(root, 'start.js', ['checked']);
+  const id = h.currentSession(root);
+  h.assertFails(h.run(root, 'write-apply.js', ['--check']), 1, /No payload at/);
+  const prep = h.json(root, 'write-prepare.js');
+  const write = (text) => fs.writeFileSync(prep.payloadPath, text);
+
+  write('**Size:** Standard\n\n## Notes\n\nx\n');
+  const before = h.snapshot(root);
+  const refused = h.run(root, 'write-apply.js', ['--check']);
+  h.assertFails(refused, 1, /run write-apply\.js --check again/);
+  h.assertFails(refused, 1, /nothing was written[\s\S]*Missing section "## Problem Statement"/);
+  assert.strictEqual(refused.err, h.run(root, 'write-apply.js').err, 'the same problems as a save');
+  assert.deepStrictEqual(h.snapshot(root), before);
+
+  write(sections(prep.sections));
+  const ready = h.snapshot(root);
+  const text = h.ok(root, 'write-apply.js', ['--check']).out;
+  const data = h.json(root, 'write-apply.js', ['--check']);
+  const question = `Approve the design of ${id}?`;
+  assert.deepStrictEqual(data, {
+    sessionId: id, target: 'design', fingerprint: data.fingerprint,
+    approval: { target: 'design', question, approve: 'Approve' }, answers: ['Approve', 'Request changes'],
+  });
+  assert.match(data.fingerprint, /^[0-9a-f]{16}$/);
+  for (const line of [`Draft: ${data.fingerprint}`, `Question: ${question}`, 'Answers: Approve | Request changes']) {
+    assert.ok(text.split('\n').includes(line), line);
+  }
+  assert.match(text, /Draft file: \.work\/sessions\/[^\n]*\.write-payload\.md\nNext: ask exactly that question[^\n]*the whole design as its preview, copied word for word, and the draft file in its description/);
+  assert.ok(text.includes(`write-apply.js --draft ${data.fingerprint}`));
+  assert.deepStrictEqual(h.snapshot(root), ready, '--check changes nothing');
+
+  h.assertFails(h.run(root, 'write-apply.js', ['--check', '--draft', data.fingerprint]), 2, /cannot be used together/);
+
+  // A draft changed after it was shown is refused before any write, and kept.
+  write(sections(prep.sections).replace('Notes content.', 'Notes content, changed.'));
+  const changed = h.snapshot(root);
+  h.assertFails(h.run(root, 'write-apply.js', ['--draft', data.fingerprint]), 1, /nothing was written[\s\S]*--check, show the draft and ask again/);
+  assert.deepStrictEqual(h.snapshot(root), changed);
+  const now = h.json(root, 'write-apply.js', ['--check']).fingerprint;
+  assert.notStrictEqual(now, data.fingerprint);
+  h.ok(root, 'write-apply.js', ['--draft', now]);
+  assert.match(fs.readFileSync(path.join(h.sessionDir(root), '01-grill', 'resume.md'), 'utf-8'), /Notes content, changed\./);
+
+  // A Standard plan needs no approval. A save that fails before plan.md is replaced can be repeated with the same draft.
+  h.ok(root, 'plan.js');
+  const planPrep = h.json(root, 'write-prepare.js');
+  write(h.planPayload(planPrep, [{ slug: 'a' }]));
+  const plan = h.json(root, 'write-apply.js', ['--check']);
+  assert.deepStrictEqual([plan.target, plan.approval, plan.answers], ['plan', null, []]);
+  assert.match(h.ok(root, 'write-apply.js', ['--check']).out, /No approval needed[\s\S]*Next: \/gps ship/);
+  const injector = path.join(h.tempProject(), 'deny.cjs');
+  fs.writeFileSync(injector, `
+    const fs = require('fs');
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to) => { if (String(to).endsWith('plan.md')) throw new Error('injected'); return rename(from, to); };
+  `);
+  h.assertFails(h.run(root, 'write-apply.js', ['--draft', plan.fingerprint], { NODE_OPTIONS: `--require ${JSON.stringify(injector)}` }), 1, /injected/);
+  h.ok(root, 'write-apply.js', ['--draft', plan.fingerprint]);
+  h.assertFails(h.run(root, 'write-apply.js', ['--check']), 1, /Nothing to write/);
+}
+
+{
+  // --check with no pointer uses the session that owns the branch and does not restore the pointer.
+  const root = h.gitProject('gps-check-pointer-');
+  h.ok(root, 'init.js', ['--apply']);
+  const wt = h.json(root, 'start.js', ['owner', '--worktree']).worktree.path;
+  const prep = h.json(wt, 'write-prepare.js');
+  fs.writeFileSync(prep.payloadPath, sections(prep.sections));
+  const id = h.currentSession(wt);
+  const pointer = path.join(h.sessionsDir(wt), '.current-session');
+  fs.rmSync(pointer);
+  const res = h.ok(wt, 'write-apply.js', ['--check']);
+  assert.match(res.out, new RegExp(`Approve the design of ${id}\\?`));
+  assert.ok(!fs.existsSync(pointer));
+  fs.rmSync(path.dirname(wt), { recursive: true, force: true });
+}
+
 h.done('write-apply.test.js');

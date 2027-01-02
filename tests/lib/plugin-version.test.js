@@ -11,6 +11,7 @@ assert.strictEqual(SCHEMA_VERSION, 2);
 assert.strictEqual(PLUGIN_MANIFEST, path.join(repoRoot, 'plugin.json'));
 assert.strictEqual(gpsVersion(), require('../../package.json').version);
 assert.deepStrictEqual(contractHeader(), { schemaVersion: 2, gpsVersion: gpsVersion() });
+assert.deepStrictEqual(contractHeader(1), { schemaVersion: 1, gpsVersion: gpsVersion() });
 
 // Missing, unreadable or version-less manifests give null.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gps-plugin-version-'));

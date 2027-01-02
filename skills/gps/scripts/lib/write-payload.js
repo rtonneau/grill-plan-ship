@@ -19,6 +19,7 @@ const {
 } = require('./ticket-model');
 const { toLines, isSlug } = require('./guard');
 const { parseDelta, validateDelta } = require('./spec');
+const { parseWorkSize } = require('./work-size');
 
 const PAYLOAD_FILENAME = '.write-payload.md';
 // Older versions generated this section; it is dropped from phase files and
@@ -212,13 +213,14 @@ function validatePayload(payload, { expectedHeadings: expected, expectedFields: 
 function validateSpecPayload(payload, { living, isUnfilled }) {
   const errors = [];
   const noChange = payload.fields.Spec;
+  const work = parseWorkSize(payload.fields.Size);
   if (noChange !== undefined && !NO_SPEC_CHANGE_RE.test(noChange)) {
     errors.push('Field "**Spec:**" must read "No spec change: <reason>".');
   } else if (noChange !== undefined && isUnfilled(noChange)) {
     errors.push(placeholderError('Field "**Spec:**"', noChange));
   } else if (noChange !== undefined && payload.specs.length > 0) {
     errors.push('"**Spec:** No spec change" contradicts the "--- spec: ---" block(s): keep one.');
-  } else if (noChange === undefined && payload.specs.length === 0 && !/^small\b/i.test(payload.fields.Size || '')) {
+  } else if (noChange === undefined && payload.specs.length === 0 && !(work && work.size === 'Small')) {
     errors.push('Spec mode: add a "--- spec: <capability> ---" delta block per touched capability after the sections, or a "**Spec:** No spec change: <reason>" line before the first ## heading.');
   }
   const seen = new Set();
@@ -255,7 +257,8 @@ function loadPhaseFile(sessionDir, phase, config) {
 
 // Keeps the current file's preamble (title, date) with its header fields
 // filled in, keeps its heading order, puts each payload body under its
-// heading, and drops a Token Usage section an older version generated.
+// heading, and drops a Token Usage section an older version generated. A
+// heading without a body (an incomplete draft) is left out.
 function renderPhaseFile(currentText, sections, fields = {}) {
   const { preamble, sections: current } = splitSections(currentText);
   const bodies = new Map(sections.map((s) => [s.heading, s.body]));
@@ -266,7 +269,7 @@ function renderPhaseFile(currentText, sections, fields = {}) {
   });
   const parts = [header.join('\n').trim()];
   for (const { heading } of current) {
-    if (heading === TOKEN_USAGE_HEADING) continue;
+    if (heading === TOKEN_USAGE_HEADING || !bodies.has(heading)) continue;
     parts.push(`## ${heading}\n\n${bodies.get(heading)}`);
   }
   return `${parts.filter(Boolean).join('\n\n')}\n`;

@@ -1,16 +1,23 @@
 #!/usr/bin/env node
 
 /**
- * write-apply.js [--json]
+ * write-apply.js [--check | --draft <fingerprint>] [--json]
  *
  * /gps write, step 2 (after write-prepare.js and Claude's payload).
  * Applies the payload Claude wrote to <sessionDir>/.write-payload.md:
  * checks it against the pending phase's headings, fills resume.md or
  * plan.md, writes the plan's
  * NN-<slug>.md tickets (removing the [slug] stubs older sessions have),
- * then deletes the payload. Writes nothing unless every check passes. The
+ * then deletes the payload. Writes nothing unless every check passes (they
+ * live in lib/draft.js). The
  * tickets are written before plan.md, so a write that fails halfway leaves
  * the plan pending and the same payload can simply be applied again.
+ *
+ * --check runs every check of a save and writes nothing: no file, branch,
+ * event or issue. It prints the draft's fingerprint and, when the draft
+ * needs the user's approval, the exact question and answers.
+ * --draft saves only when the payload still is that draft, so what the user
+ * approved is what gets saved (decision 0029).
  *
  * Plan phase in a GitHub project (github.enabled in .work/gps-config.json),
  * for a session without a branch yet: also creates the session branch named
@@ -34,26 +41,16 @@ const fs = require('fs');
 const path = require('path');
 const { main } = require('./lib/cli');
 const { resolveSession } = require('./lib/session-store');
-const { resolveWriteTarget, placeholderTester, checkPlanWritten } = require('./lib/write-target');
+const { resolveWriteTarget, checkPlanWritten } = require('./lib/write-target');
 const { recordEvent, sessionPath } = require('./lib/history');
-const {
-  PAYLOAD_FILENAME,
-  phaseFilePath,
-  loadPhaseFile,
-  expectedHeadings,
-  expectedFields,
-  parsePayload,
-  validatePayload,
-  validateSpecPayload,
-  renderPhaseFile,
-  renderTicket,
-} = require('./lib/write-payload');
-const { validateBranchName, createSessionBranch, renameBranch, remoteBranchExists, currentBranch, commitWorkDir, describeWorkCommit } = require('./lib/git');
+const { PAYLOAD_FILENAME } = require('./lib/write-payload');
+const { REQUEST_CHANGES, SUBJECTS, readDraft } = require('./lib/draft');
+const { createSessionBranch, renameBranch, commitWorkDir, describeWorkCommit } = require('./lib/git');
 const { createIssue, buildIssueBody } = require('./lib/github');
 const { githubEnabled } = require('./lib/project-config');
-const { isSpecMode, readLivingSpecs, sessionDeltaPath } = require('./lib/spec-store');
+const { sessionDeltaPath } = require('./lib/spec-store');
 const { computeSessionState } = require('./lib/phase');
-const { GpsError, replaceFile, writeJsonAtomic } = require('./lib/guard');
+const { GpsError, UsageError, replaceFile, writeJsonAtomic } = require('./lib/guard');
 
 const NOTHING_PENDING_HINT = {
   'plan-not-started': 'Run /gps plan first.',
@@ -65,80 +62,67 @@ function nothingPendingHint(reason, sessionDir, config) {
   return `Both phases are written. Next: ${command} — ${why}`;
 }
 
-function apply({ projectRoot, warn }) {
-  const { sessionId, sessionDir, configPath, config } = resolveSession(projectRoot);
+// The session's draft, refused while it has a problem.
+function readyDraft(projectRoot, session) {
+  const { sessionDir, config } = session;
   const { target, reason } = resolveWriteTarget(sessionDir);
   if (target === 'none') {
     throw new GpsError('Nothing to write for this session.', nothingPendingHint(reason, sessionDir, config));
   }
-
-  const payloadPath = path.join(sessionDir, PAYLOAD_FILENAME);
-  if (!fs.existsSync(payloadPath)) {
+  const draft = readDraft(projectRoot, session);
+  if (!draft) {
     throw new GpsError(
-      `No payload at ${payloadPath}.`,
+      `No payload at ${path.join(sessionDir, PAYLOAD_FILENAME)}.`,
       'Run write-prepare.js, write the filled skeleton to its payload path, then run this again.'
     );
   }
-
-  const current = loadPhaseFile(sessionDir, target, config);
-  const specMode = target === 'grill' && isSpecMode(projectRoot);
-  const payload = parsePayload(fs.readFileSync(payloadPath, 'utf-8'), { specs: specMode });
-  const isUnfilled = placeholderTester(sessionDir);
-  const errors = validatePayload(payload, {
-    expectedHeadings: expectedHeadings(current),
-    expectedFields: expectedFields(current),
-    phase: target,
-    isUnfilled,
-  });
-
-  if (specMode) errors.push(...validateSpecPayload(payload, { living: readLivingSpecs(projectRoot), isUnfilled }));
-
-  const targetPath = phaseFilePath(sessionDir, target);
-  const rendered = renderPhaseFile(current, payload.sections, payload.fields);
-  if (errors.length === 0 && isUnfilled(rendered)) {
-    errors.push(`${path.basename(targetPath)} would still have a placeholder outside the payload's reach (e.g. a hand-edited header line). Remove it from ${targetPath} by hand.`);
-  }
-
-  const branch = target === 'plan' && !config.git && githubEnabled(projectRoot) ? payload.fields.Branch || '' : null;
-  if (branch !== null) errors.push(...validateBranchName(projectRoot, branch));
-  // A worktree session already has its branch (made by start --worktree): the plan keeps it.
-  let renameTo = null;
-  const ownBranch = target === 'plan' && config.git && config.git.worktree_path ? config.git.branch : null;
-  if (ownBranch) {
-    const onBranch = currentBranch(projectRoot);
-    if (onBranch !== ownBranch) {
-      errors.push(`This worktree session works on branch ${ownBranch}, but ${onBranch || 'a detached HEAD'} is checked out here. Run it from ${config.git.worktree_path}, or git switch ${ownBranch}.`);
-    }
-    const asked = payload.fields.Branch && payload.fields.Branch.trim();
-    if (asked && asked !== ownBranch) {
-      if (config.git.pr_url || remoteBranchExists(projectRoot, ownBranch)) {
-        warn(`"**Branch:** ${asked}" is ignored: ${ownBranch} is already pushed, so the worktree session keeps it.`);
-      } else {
-        errors.push(...validateBranchName(projectRoot, asked).filter((e) => !/^Missing field/.test(e)));
-        renameTo = asked;
-      }
-    }
-  }
-  const issueWanted = target === 'grill' && config.kind === 'issue' && !config.issue && githubEnabled(projectRoot);
-
-  const ticketsDir = path.join(sessionDir, '02-plan', 'tickets');
-  const stubs = [];
-  if (target === 'plan' && fs.existsSync(ticketsDir)) {
-    // A ticket the payload names is replaced (left by a failed earlier run);
-    // any other existing ticket would silently join the plan, so it is refused.
-    const named = new Set(payload.tickets.map((t) => t.fileName));
-    for (const fileName of fs.readdirSync(ticketsDir).filter((f) => f.endsWith('.md'))) {
-      if (fileName.includes('[slug]')) stubs.push(fileName);
-      else if (!named.has(fileName)) errors.push(`02-plan/tickets/${fileName} already exists and is not in the payload. Move or delete it.`);
-    }
-  }
-
-  if (errors.length > 0) {
+  if (draft.problems.length > 0) {
     throw new GpsError(
-      `The payload is not ready (nothing was written):\n   - ${errors.join('\n   - ')}`,
-      `Fix the listed problem(s) and run write-apply.js again. The prepared payload remains at ${payloadPath}.`
+      `The payload is not ready (nothing was written):\n   - ${draft.problems.join('\n   - ')}`,
+      `Fix the listed problem(s) and run write-apply.js --check again. The prepared payload remains at ${draft.payloadPath}.`
     );
   }
+  return draft;
+}
+
+function check({ projectRoot, warn }) {
+  const session = resolveSession(projectRoot, { readOnly: true });
+  const { fingerprint, target, payloadPath, approval, warnings } = readyDraft(projectRoot, session);
+  warnings.forEach(warn);
+  const subject = SUBJECTS[target];
+  const answers = approval ? [approval.approve, REQUEST_CHANGES] : [];
+  const save = `write-apply.js --draft ${fingerprint}`;
+  const lines = [
+    `✅ The ${subject} draft of ${session.sessionId} passes every check; nothing was written.`,
+    `Draft: ${fingerprint}`,
+  ];
+  if (approval) {
+    lines.push(`Question: ${approval.question}`, `Answers: ${answers.join(' | ')}`,
+      `Draft file: ${path.relative(projectRoot, payloadPath).split(path.sep).join('/')}`,
+      `Next: ask exactly that question with exactly those answers. The user has not seen the draft: give "${approval.approve}" the whole ${subject} as its preview, copied word for word, and the draft file in its description. On "${approval.approve}", ${save}.`);
+  } else if (target === 'grill') {
+    lines.push('No approval needed (Small work).', `Next: ${save}.`);
+  } else {
+    lines.push('No approval needed: the design approval covers this plan.', 'Next: /gps ship saves and implements it.');
+  }
+  return { text: lines.join('\n'), data: { sessionId: session.sessionId, target: subject, fingerprint, approval, answers } };
+}
+
+function apply({ projectRoot, warn, options }) {
+  const session = resolveSession(projectRoot);
+  const { sessionId, sessionDir, configPath, config } = session;
+  const draft = readyDraft(projectRoot, session);
+  const { target, payload, payloadPath, targetPath, branch, renameTo } = draft;
+  if (options.draft !== null && options.draft !== draft.fingerprint) {
+    throw new GpsError(
+      `The draft is not ${options.draft} any more: it is ${draft.fingerprint} (nothing was written).`,
+      'It changed after it was shown. Run write-apply.js --check, show the draft and ask again.'
+    );
+  }
+  draft.warnings.forEach(warn);
+  const ticketsDir = path.join(sessionDir, '02-plan', 'tickets');
+  const branchHint = `Fix the problem (or change "**Branch:**" in ${payloadPath}) and run write-apply.js --check again: a changed draft has a new fingerprint.`;
+  const issueWanted = target === 'grill' && config.kind === 'issue' && !config.issue && githubEnabled(projectRoot);
 
   // A worktree session's provisional branch is renamed first: if git refuses, nothing is written.
   let renamed = null;
@@ -148,7 +132,7 @@ function apply({ projectRoot, warn }) {
       renameBranch(projectRoot, from, renameTo);
     } catch (err) {
       throw new GpsError(`${err.message} (nothing was written).`,
-        `Fix the problem (or change "**Branch:**" in ${payloadPath}) and run write-apply.js again.`);
+        branchHint);
     }
     config.git.branch = renameTo;
     writeJsonAtomic(configPath, config);
@@ -163,7 +147,7 @@ function apply({ projectRoot, warn }) {
       gitInfo = createSessionBranch(projectRoot, branch);
     } catch (err) {
       throw new GpsError(`${err.message} (nothing was written).`,
-        `Fix the problem (or change "**Branch:**" in ${payloadPath}) and run write-apply.js again.`);
+        branchHint);
     }
     // Recorded at once: if a later write fails, the retry sees config.git and
     // skips the branch instead of failing on a branch that already exists.
@@ -199,20 +183,18 @@ function apply({ projectRoot, warn }) {
 
   if (target === 'plan') {
     fs.mkdirSync(ticketsDir, { recursive: true });
-    for (const ticket of payload.tickets) {
-      replaceFile(path.join(ticketsDir, ticket.fileName), renderTicket(ticket));
-    }
-    for (const stub of stubs) fs.unlinkSync(path.join(ticketsDir, stub));
+    for (const ticket of draft.tickets) replaceFile(path.join(ticketsDir, ticket.fileName), ticket.text);
+    for (const stub of draft.stubs) fs.unlinkSync(path.join(ticketsDir, stub));
   }
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   // Deltas first: resume.md is what marks the grill as written, so a failed write is retried whole.
-  const deltaFiles = payload.specs.map(({ capability, body }) => {
+  const deltaFiles = draft.deltas.map(({ capability, text }) => {
     const file = sessionDeltaPath(sessionDir, capability);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    replaceFile(file, `${body}\n`);
+    replaceFile(file, text);
     return sessionPath(sessionDir, file);
   });
-  replaceFile(targetPath, rendered);
+  replaceFile(targetPath, draft.text);
 
   if (target === 'grill') {
     recordEvent(configPath, config, sessionDir, { event: 'grill_written', files: ['01-grill/resume.md', ...deltaFiles] });
@@ -245,4 +227,12 @@ function apply({ projectRoot, warn }) {
   };
 }
 
-main({ usage: 'write-apply.js [--json]', run: apply });
+main({
+  usage: 'write-apply.js [--check | --draft <fingerprint>] [--json]',
+  options: { check: 'boolean', draft: 'string' },
+  run(context) {
+    const { check: checkOnly, draft } = context.options;
+    if (checkOnly && draft !== null) throw new UsageError('--check and --draft cannot be used together.');
+    return checkOnly ? check(context) : apply(context);
+  },
+});

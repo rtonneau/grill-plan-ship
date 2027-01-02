@@ -6,11 +6,13 @@ gps sizes every change and runs only the process it needs:
 
 - **Small change:** implement, verify, commit, finish.
 - **Standard:** **grill** (settle the design) → **plan** (reviewable tickets) → **ship** (one commit per ticket) → **finish** (changelog entry, summary, and a pull request on GitHub projects) → **release** (when you choose).
-- **High-risk:** the same, plus rollback in the design and approval of the tickets.
+- **High-risk:** the same, plus rollback in the design and your approval of the plan and its tickets.
 
 The coding agent does the judgment work and decides routine implementation matters itself; you keep product decisions and consequential actions. Whatever must be exact (session files, validation, git and gh calls, changelog) is done by small Node.js scripts with no dependencies, so a session can be resumed on either host. Design: [docs/ARCHITECTURE.md](ARCHITECTURE.md). Tested and untested host behavior: [docs/COMPATIBILITY.md](COMPATIBILITY.md). Upgrading: [docs/MIGRATION-3.0.md](MIGRATION-3.0.md).
 
 ![Diagram of the GPS workflow: the size of the work (Small, Standard, High-risk) sets the process; optional SCOUT, then GRILL, PLAN, SHIP, FINISH and, when you choose, RELEASE, with command, what-happens and output columns, a Small-work path from grill to finish, and a /gps auto lane.](gps-workflow.png)
+
+A design is written down as a draft before you are asked to approve it, and what you approve is saved as it is. Small work has no such question, and a plan has one only when the work is High-risk. Answer `Approve`, or say what to change in the free text; typing the command that saves the draft (`/gps plan` for a design, `/gps ship` for a plan) approves it too. Other tools can show the draft and the question: [SESSION-TEXTS.md](SESSION-TEXTS.md), [decision 0029](decisions/0029-draft-before-approval.md).
 
 The agent states the size it chose: say so if you disagree. Once the direction is clear, `/gps auto` runs from wherever the session is to the end without stopping.
 

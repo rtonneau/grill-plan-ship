@@ -1,5 +1,26 @@
 # Compatibility and validation
 
+## Approval gate in print mode — 2027-01-02
+
+Windows 11, Claude Code 2.1.358, Node 22.14.0, model `sonnet`. **Live** runs of this checkout, loaded with `--plugin-dir` (not an installed plugin), through `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio --setting-sources project` in the default permission mode (no bypass). A small driver kept out of the repository answered each question tool call and allowed only reads, writes inside the test repository, the gps scripts of this checkout and read-only git. The four scenarios ran at the same time in disposable git repositories with no remote, GitHub and the AIDB link off, a scratch `AIDB_PATH`, and a limit of 12 minutes and $4 per run. The driver answered seven approval questions and denied eight tool calls (compound or variable-path shell commands); the runs went on without them. The three runs the driver stopped on purpose report no cost, so the runs that ended themselves cost about $0.78 in total.
+
+| Check | Evidence and result |
+|---|---|
+| A driver answers the question tool in print mode | **PASS (Live):** each `AskUserQuestion` call arrived as a `can_use_tool` request; the driver answered it with `updatedInput.answers` and the run went on. |
+| Draft readable while the question waits; question and labels equal the JSON | **PASS (Live):** at each of the seven questions `session-texts.js --json` gave the design or plan as `draft`, with text and no problems. The question equalled `approval.question`, and the labels were `approval.approve` and "Request changes", alone in the form. |
+| The draft in the form | **PASS, with a gap (Live):** the Approve option carried the draft as its preview (1346 to 3722 characters) and its description named `.write-payload.md` in all seven. The design preview lacks the heading lines that the saved design starts with (title, Date and Status; about 95 characters); it does carry the Size. The plan preview carries the plan and the ticket texts. |
+| Earlier runs, chat text before the question | **FAIL, then fixed (Live, earlier runs):** the draft reached the chat only as a one-line summary, and two stronger wordings of "show it in the chat" failed again (6 of 6 first showings in Standard runs). Fixed in the references (9f2669b, ceb6f7a): the Approve option now carries the draft. Not seen in this run. |
+| Earlier runs, High-risk preview | **FAIL, then fixed (Live, earlier runs):** one High-risk run gave a reworded preview (1319 of 2351 characters). Fixed in the references (9f2669b, ceb6f7a); the next runs passed. |
+| Approve saves exactly the shown design; a plan draft exists; no ticket starts | **PASS (Live, answer run):** the saved design equalled the text of the last draft shown; the plan was a draft with its tickets; no question came after Approve; no `03-implement` folder was created and `cli.js` and `lib/` matched `main`. |
+| A free text answer changes the draft and asks the same question again | **PASS (Live, answer run):** one reply that added a JSON error output changed the fingerprint; the same question came back with a longer preview (1448 to 1617 characters). |
+| Approval by the plain message after a stopped run, in a new conversation | **PASS (Live, message run):** the first process was stopped at the question. A new `claude -p` got a message naming the session and the draft fingerprint, saved that draft without a question, drafted the plan and started no ticket. |
+| High-risk plan gate | **PASS (Live, High-risk run):** the design and the plan were each asked once, with the same checks. Approving the plan saved the plan and its tickets as shown, the design was saved, no draft remained, no ticket started, and `data/users.json` stayed at version 1. The run ended with `/gps ship` as the next step. |
+| `/gps auto` typed after a stopped run | **PASS (Live, auto run):** `/gps auto ship --inline` in a new process saved the waiting design without a question and asked the High-risk plan once. After Approve the run went into the first ticket (its commit log said In Progress), and the driver stopped it there. The ticket's work was not checked. |
+| How the preview looks in the interactive UI | **NOT TESTED:** only the question tool's payload was read. |
+| Other typed commands as approval | **NOT TESTED:** only `/gps auto` and the plain message. |
+| A spec-mode design | **NOT TESTED.** |
+| Codex, Linux, macOS | **NOT TESTED.** |
+
 ## Several developers with the AIDB link on — 2027-01-01
 
 Windows 11, Node 22.14.0, aidb 0.5.0 on the PATH, gps 4.4.0 (this checkout). **Live** run of `node tests/live/multi-dev-aidb.js` (and `--json`). It builds a local bare remote, two clones and one worktree in throwaway directories under the scratch dir, with a scratch `AIDB_PATH` for every aidb call. It drives real gps sessions through the scripts (start, grill, plan, tickets with a code commit, finish) and calls `aidb record` in place of the agent's MCP records. Scenarios 1–3 run twice, with the link off (the baseline) and with it on (`aidb init --repo`, `aidb.enabled`). A **new conflict** is one that appears only with the link on, or aidb failing to read a merge, or losing or duplicating events. Each developer adds a glossary term, so the baseline does touch a file both developers share.
@@ -197,7 +218,7 @@ Codex's `spawn_agent` parameters, read from a live session: `task_name`, `messag
 | Resume a part-done session from the other host | n/a | PASS: Claude → Codex finished it |
 | GitHub branch, PR, issue | Fixture only (stub `gh`) | Fixture only |
 | Desktop app | Not tested | Not tested |
-| Interactive question tools | Not tested live: `-p` runs can't answer them | Not tested live |
+| Interactive question tools | **Live in print mode** (2027-01-02, see the section above): a driver answers the question tool through stream-json. The interactive UI was not tested | Not tested live |
 | Installed-plugin path on this version | Not tested: runs used `--plugin-dir` | Not tested: runs used a skill link |
 
 ## Codex sandbox behavior

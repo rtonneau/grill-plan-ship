@@ -115,6 +115,27 @@ assert.match(refs.start, /\*\*Small:\*\*/);
 assert.match(refs.start, /\*\*Standard:\*\*/);
 assert.match(refs.start, /\*\*High-risk:\*\*/);
 assert.match(refs.start, /## Small work/);
+// Draft first, then ask (decision 0029): the wording of the gate is the scripts', the steps live once in write.md.
+assert.match(refs.write, /`write-apply\.js --check` writes nothing[\s\S]*`write-apply\.js --draft <fingerprint>`/);
+assert.match(refs.write, /`Question:` word for word, alone in one question-tool call, with exactly the two printed `Answers:`/);
+assert.match(refs.write, /the whole draft as its preview when the question tool has one[^\n]*copied word for word/);
+assert.match(refs.write, /\*\*Any other answer\*\* is a request for changes, free text included/);
+assert.match(refs.write, /stop before `\/gps ship`/);
+assert.match(refs.write, /approves nothing that is drafted after it was typed/);
+assert.match(refs.write, /After a plan, stop with `Next: \/gps ship`\. Only a typed `\/gps auto` goes on/);
+assert.match(refs.write, /a message that clearly approves the draft counts\. Save with the fingerprint it names/);
+assert.match(refs.write, /`\/gps plan`, `\/gps write`, `\/gps auto` for a design; `\/gps write`, `\/gps ship`, `\/gps auto` for a plan/);
+assert.match(refs.write, /`--draft` refuses a draft that changed: show the current one and ask again/);
+assert.match(refs.auto, /approves a draft that already waits, and nothing drafted after it[\s\S]*pause for the \*Approval\*[^\n]*, then go on/);
+assert.match(refs.write, /nothing is pending, relay it: this command is done, and a `\/gps auto` run goes on/);
+assert.match(refs.start, /the draft is on disk before you ask/);
+assert.match(refs.start, /a draft that waits there goes to `references\/write\.md` step 3/);
+assert.match(refs.plan, /\*\*Draft:\*\* write the drafted plan to the payload path[\s\S]*\*\*Plan check\*\*/, 'the draft does not depend on the plan check');
+for (const name of ['start', 'plan', 'auto']) assert.match(refs[name], /\*Approval\*/, `${name}.md points at the one approval`);
+// The labels and the question are written only in the scripts: a reference that spells the question out could drift.
+for (const [name, text] of Object.entries(refs)) assert.doesNotMatch(text, /Approve the (design|plan) of/, `${name}.md must not spell out the question`);
+const { APPROVE, REQUEST_CHANGES } = require('../skills/gps/scripts/lib/draft');
+for (const label of [APPROVE, REQUEST_CHANGES]) assert.ok(refs.write.includes(`\`${label}\``), `write.md handles the answer ${label}`);
 // Native-first: no external skill is required, and retired gates stay gone.
 for (const text of [skill, ...Object.values(refs)]) {
   assert.doesNotMatch(text, /writing-plans|unslop|brainstorming|dispatch-preflight|ticket-check|parent-effort|subagent\+inline/);

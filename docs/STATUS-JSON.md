@@ -17,6 +17,8 @@ node <skill>/scripts/help.js --json       # where the session stands and the com
 
 Decision 0018 records why.
 
+The texts of the current session (design, spec changes, plan, tickets, and a draft that waits for approval) come from a third command with its own version: [SESSION-TEXTS.md](SESSION-TEXTS.md).
+
 ## `status.js --json`
 
 | Field | Type | Meaning |

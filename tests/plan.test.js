@@ -15,7 +15,7 @@ const h = require('./helpers');
   h.writeGrill(root);
   const res = h.ok(root, 'plan.js');
   assert.match(res.out, /✅ Plan started/);
-  assert.match(res.out, /Next: draft the tickets/);
+  assert.match(res.out, /Next: draft the tickets[^\n]*write-apply\.js --check prints what comes next \(the approval question, or \/gps ship\)/);
   assert.match(res.out, /^Plan check: auto\nNext:/m, 'the effective policy is printed before Next');
   const planDir = path.join(h.sessionDir(root), '02-plan');
   // Only plan.md: no placeholder ticket files.

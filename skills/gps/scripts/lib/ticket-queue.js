@@ -71,7 +71,7 @@ function listTickets(sessionDir) {
       return parsed && { fileName, ...parsed };
     })
     .filter(Boolean)
-    .sort((a, b) => Number(a.num) - Number(b.num) || (a.fileName < b.fileName ? -1 : 1))
+    .sort(byNumber)
     .map(({ fileName, num, slug }) => {
       const implDir = path.join(sessionDir, '03-implement', `${num}-${slug}`);
       const commitLogPath = path.join(implDir, 'commit-log.md');
@@ -92,5 +92,10 @@ function listTickets(sessionDir) {
   return { tickets, nextPending, skipped };
 }
 
+// Execution order. A drafted ticket without a valid number (num null) comes last.
+function byNumber(a, b) {
+  return (a.num === null) - (b.num === null) || Number(a.num) - Number(b.num) || (a.fileName < b.fileName ? -1 : 1);
+}
+
 module.exports = {
-  normalizeShipMode, TICKET_MODELS, TICKET_EFFORTS, SHIP_MODES, STATUS_DONE_RE, parseTicketFilename, isTicketDone, listTickets };
+  normalizeShipMode, TICKET_MODELS, TICKET_EFFORTS, SHIP_MODES, STATUS_DONE_RE, parseTicketFilename, isTicketDone, byNumber, listTickets };
