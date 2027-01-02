@@ -4,7 +4,7 @@
 
 The draft is the write payload: written first, approved when it needs to be, then saved unchanged. Put in it what was settled with the user, nothing new.
 
-1. `write-prepare.js`. If it says nothing is pending, relay it and stop.
+1. `write-prepare.js`. If it says nothing is pending, relay it: this command is done, and a `/gps auto` run goes on with its next step.
 2. Fill its skeleton (`**Size:**` is the size stated at start) and write it to the payload path it prints; leave a draft that already waits there as it is, unless it needs a change. In spec mode the grill skeleton also has the `--- spec: <capability> ---` delta block(s) (or `**Spec:** No spec change: <reason>`, with the block deleted). On the plan phase of a GitHub project, name the `**Branch:**` after the plan yourself (e.g. `feat/dark-mode-toggle`); a worktree session's provisional branch is renamed to it unless already pushed.
 3. `write-apply.js --check` writes nothing. A `❌` with a list: fix those items in the payload and run it again. When it prints a `Question:`, get the *Approval* first. Then save with `write-apply.js --draft <fingerprint>`, and relay its `✅`, `🌿` (session branch), `🗂️` (session record committed, plan phase) and `📌` (GitHub issue) lines.
 

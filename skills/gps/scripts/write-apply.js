@@ -121,6 +121,7 @@ function apply({ projectRoot, warn, options }) {
   }
   draft.warnings.forEach(warn);
   const ticketsDir = path.join(sessionDir, '02-plan', 'tickets');
+  const branchHint = `Fix the problem (or change "**Branch:**" in ${payloadPath}) and run write-apply.js --check again: a changed draft has a new fingerprint.`;
   const issueWanted = target === 'grill' && config.kind === 'issue' && !config.issue && githubEnabled(projectRoot);
 
   // A worktree session's provisional branch is renamed first: if git refuses, nothing is written.
@@ -131,7 +132,7 @@ function apply({ projectRoot, warn, options }) {
       renameBranch(projectRoot, from, renameTo);
     } catch (err) {
       throw new GpsError(`${err.message} (nothing was written).`,
-        `Fix the problem (or change "**Branch:**" in ${payloadPath}) and run write-apply.js again.`);
+        branchHint);
     }
     config.git.branch = renameTo;
     writeJsonAtomic(configPath, config);
@@ -146,7 +147,7 @@ function apply({ projectRoot, warn, options }) {
       gitInfo = createSessionBranch(projectRoot, branch);
     } catch (err) {
       throw new GpsError(`${err.message} (nothing was written).`,
-        `Fix the problem (or change "**Branch:**" in ${payloadPath}) and run write-apply.js again.`);
+        branchHint);
     }
     // Recorded at once: if a later write fails, the retry sees config.git and
     // skips the branch instead of failing on a branch that already exists.

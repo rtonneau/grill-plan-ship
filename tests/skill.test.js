@@ -127,6 +127,7 @@ assert.match(refs.write, /a message that clearly approves the draft counts\. Sav
 assert.match(refs.write, /`\/gps plan`, `\/gps write`, `\/gps auto` for a design; `\/gps write`, `\/gps ship`, `\/gps auto` for a plan/);
 assert.match(refs.write, /`--draft` refuses a draft that changed: show the current one and ask again/);
 assert.match(refs.auto, /approves a draft that already waits, and nothing drafted after it[\s\S]*pause for the \*Approval\*[^\n]*, then go on/);
+assert.match(refs.write, /nothing is pending, relay it: this command is done, and a `\/gps auto` run goes on/);
 assert.match(refs.start, /the draft is on disk before you ask/);
 assert.match(refs.start, /a draft that waits there goes to `references\/write\.md` step 3/);
 assert.match(refs.plan, /\*\*Draft:\*\* write the drafted plan to the payload path[\s\S]*\*\*Plan check\*\*/, 'the draft does not depend on the plan check');
