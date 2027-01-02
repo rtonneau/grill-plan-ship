@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const { createHash } = require('crypto');
-const { parseTicketFilename } = require('./ticket-queue');
+const { parseTicketFilename, byNumber } = require('./ticket-queue');
 const { resolveWriteTarget, placeholderTester } = require('./write-target');
 const {
   PAYLOAD_FILENAME, phaseFilePath, loadPhaseFile, expectedHeadings, expectedFields,
@@ -90,7 +90,7 @@ function planBranch(projectRoot, config, payload) {
 //   target       'grill' | 'plan'            fingerprint  16 hex digits
 //   payload      parsePayload's result       payloadPath, targetPath
 //   text         the phase file as a save would write it
-//   tickets      [{ fileName, num, slug, text }] (num null when the name is not NN-<slug>)
+//   tickets      [{ fileName, num, slug, text }] in execution order (num null when the name is not NN-<slug>)
 //   deltas       [{ capability, text }]
 //   stubs        [slug] ticket files of older sessions that a save removes
 //   branch       the session branch a save creates, or null
@@ -141,8 +141,9 @@ function readDraft(projectRoot, { sessionId, sessionDir, config }) {
   return {
     target, payload, payloadPath, targetPath, text, stubs, problems,
     fingerprint: fingerprintOf(sessionId, target, bytes),
-    tickets: payload.tickets.map(draftTicket),
-    deltas: payload.specs.map(({ capability, body }) => ({ capability, text: `${body}\n` })),
+    tickets: payload.tickets.map(draftTicket).sort(byNumber),
+    deltas: payload.specs.map(({ capability, body }) => ({ capability, text: `${body}\n` }))
+      .sort((a, b) => (`${a.capability}.md` < `${b.capability}.md` ? -1 : 1)), // the order of their files once saved
     branch: branch.create,
     renameTo: branch.renameTo,
     warnings: branch.warnings,

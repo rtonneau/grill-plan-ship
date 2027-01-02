@@ -74,7 +74,10 @@ function assertNone(data, code) {
   h.ok(root, 'plan.js');
   assert.deepStrictEqual(states(read(root)), ['saved', 'saved', 'none', 'none'], 'the plan template is not a plan');
   const planPrep = h.json(root, 'write-prepare.js');
-  fs.writeFileSync(planPrep.payloadPath, h.planPayload(planPrep, [{ slug: 'a', model: 'fast' }, { slug: 'b' }]));
+  // The blocks are in the wrong order: a draft lists its tickets in execution order, as once saved.
+  const [head, first, second] = h.planPayload(planPrep, [{ slug: 'a', model: 'fast' }, { slug: 'b' }]).split(/^(?=--- ticket: )/m);
+  assert.match(second, /^--- ticket: 02-b/);
+  fs.writeFileSync(planPrep.payloadPath, `${head}${second.trimEnd()}\n\n${first}`);
   const planned = read(root);
   assert.deepStrictEqual(states(planned), ['saved', 'saved', 'draft', 'draft']);
   assert.deepStrictEqual(planned.approval, { target: 'plan', question: `Approve the plan of ${id}?`, approve: 'Approve' });
@@ -141,6 +144,14 @@ function assertNone(data, code) {
   fs.writeFileSync(prep.payloadPath, prep.skeleton);
   for (const text of textsOf(read(root))) assert.doesNotMatch(text, MARKS);
   fs.writeFileSync(prep.payloadPath, grillPayload(prep, 'Standard', `
+--- spec: cart ---
+## Purpose
+
+Shop.
+
+## ADDED Requirements
+
+${requirement('Add')}
 --- spec: auth ---
 ## RENAMED Requirements
 
@@ -154,15 +165,8 @@ Not needed.
 
 ## MODIFIED Requirements
 
-${requirement('Three', 'It MUST work.')}
---- spec: cart ---
-## Purpose
-
-Shop.
-
-## ADDED Requirements
-
-${requirement('Add')}`));
+${requirement('Three', 'It MUST work.')}`));
+  // Written cart first: listed by name, as once saved.
   const draft = read(root);
   assert.deepStrictEqual(draft.draft.problems, []);
   const body = (name, text) => `${text}\n\n#### Scenario: ${name} works\n\n- WHEN used\n- THEN it works`;

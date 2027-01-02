@@ -25,7 +25,7 @@ Acceptance Criteria, from the driver's points and the stream of each run (`evide
 - Approval by the plain message after a stopped run, in a new `claude -p`, saves the draft (message run). Met.
 - `docs/COMPATIBILITY.md`: new section dated 2027-01-02 with the run, versions and the NOT TESTED rows (interactive UI, other typed commands, spec mode, Codex, Linux, macOS); the row "Interactive question tools" corrected. Met.
 
-Observed, not changed: the Approve option's preview omits the heading of the saved design (title, Date, Status, Size, about 95 characters). The AC compares the saved text with the draft in the JSON, which holds; the form shows the body. The plan preview carries the plan and ticket texts, while the saved plan file holds the plan and the tickets are separate files. Both are recorded in COMPATIBILITY. Whether the form should show the heading is for the parent.
+Observed, not changed: the Approve option's preview omits the heading of the saved design (title, Date and Status, about 95 characters; the Size is shown). The AC compares the saved text with the draft in the JSON, which holds; the form shows the body. The plan preview carries the plan and ticket texts, while the saved plan file holds the plan and the tickets are separate files. Both are recorded in COMPATIBILITY. Whether the form should show the heading is for the parent.
 
 Cost: the three runs the driver stopped on purpose report no `total_cost_usd`; the runs that ended on their own cost about $0.78. The stopped auto run was not checked past its first ticket start.
 
