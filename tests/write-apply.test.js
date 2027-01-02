@@ -318,6 +318,7 @@ for (const phase of ['grill', 'plan']) {
   write('**Size:** Standard\n\n## Notes\n\nx\n');
   const before = h.snapshot(root);
   const refused = h.run(root, 'write-apply.js', ['--check']);
+  h.assertFails(refused, 1, /run write-apply\.js --check again/);
   h.assertFails(refused, 1, /nothing was written[\s\S]*Missing section "## Problem Statement"/);
   assert.strictEqual(refused.err, h.run(root, 'write-apply.js').err, 'the same problems as a save');
   assert.deepStrictEqual(h.snapshot(root), before);
@@ -335,6 +336,7 @@ for (const phase of ['grill', 'plan']) {
   for (const line of [`Draft: ${data.fingerprint}`, `Question: ${question}`, 'Answers: Approve | Request changes']) {
     assert.ok(text.split('\n').includes(line), line);
   }
+  assert.match(text, /Draft file: \.work\/sessions\/[^\n]*\.write-payload\.md\nNext: ask exactly that question[^\n]*the whole design as its preview, copied word for word, and the draft file in its description/);
   assert.ok(text.includes(`write-apply.js --draft ${data.fingerprint}`));
   assert.deepStrictEqual(h.snapshot(root), ready, '--check changes nothing');
 

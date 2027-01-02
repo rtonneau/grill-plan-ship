@@ -79,7 +79,7 @@ function readyDraft(projectRoot, session) {
   if (draft.problems.length > 0) {
     throw new GpsError(
       `The payload is not ready (nothing was written):\n   - ${draft.problems.join('\n   - ')}`,
-      `Fix the listed problem(s) and run write-apply.js again. The prepared payload remains at ${draft.payloadPath}.`
+      `Fix the listed problem(s) and run write-apply.js --check again. The prepared payload remains at ${draft.payloadPath}.`
     );
   }
   return draft;
@@ -87,7 +87,7 @@ function readyDraft(projectRoot, session) {
 
 function check({ projectRoot, warn }) {
   const session = resolveSession(projectRoot, { readOnly: true });
-  const { fingerprint, target, approval, warnings } = readyDraft(projectRoot, session);
+  const { fingerprint, target, payloadPath, approval, warnings } = readyDraft(projectRoot, session);
   warnings.forEach(warn);
   const subject = SUBJECTS[target];
   const answers = approval ? [approval.approve, REQUEST_CHANGES] : [];
@@ -98,7 +98,8 @@ function check({ projectRoot, warn }) {
   ];
   if (approval) {
     lines.push(`Question: ${approval.question}`, `Answers: ${answers.join(' | ')}`,
-      `Next: show the draft and ask exactly that question with exactly those answers. On "${approval.approve}", ${save}.`);
+      `Draft file: ${path.relative(projectRoot, payloadPath).split(path.sep).join('/')}`,
+      `Next: ask exactly that question with exactly those answers. The user has not seen the draft: give "${approval.approve}" the whole ${subject} as its preview, copied word for word, and the draft file in its description. On "${approval.approve}", ${save}.`);
   } else if (target === 'grill') {
     lines.push('No approval needed (Small work).', `Next: ${save}.`);
   } else {

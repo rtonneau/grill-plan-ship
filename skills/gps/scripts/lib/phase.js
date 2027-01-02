@@ -28,7 +28,7 @@ function derivePhaseLabel(writeTarget, ticketQueue, config) {
 function suggestNext(phase, ticketQueue) {
   switch (phase) {
     case 'grill':
-      return { command: '/gps write', why: 'Save the agreed design to 01-grill/resume.md.' };
+      return { command: '/gps write', why: 'Save the drafted design to 01-grill/resume.md.' };
     case 'plan-not-started':
       return {
         command: '/gps plan',

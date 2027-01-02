@@ -13,7 +13,7 @@ In Codex, type `$gps` and `$idea` instead of `/gps` and `/idea`.
 | `/gps status` | Every session, scouted seeds, the current phase, a saved handoff, the next command |
 | `/gps clean [id...]` | Delete old sessions or drop seeds, after showing exactly what goes |
 | `/gps config [--rescan\|--enable-jev\|--enable-aidb]` | Show GitHub/Jev/AIDB flags, changelog/release, review and delegation settings, rescan flags, [turn Jev on](CONFIGURATION.md#jev-optional), or [set AIDB up](CONFIGURATION.md#aidb-optional) step by step with `--enable-aidb`, asked before each: link, `aidb init --repo` (hooks and a repo database holding the past sessions), `aidb sync` (git commits) and a `chore(gps): set up AIDB` commit |
-| `/gps write` | Save the agreed grill or plan to disk (`plan`, `ship` and `auto` do it for you) |
+| `/gps write` | Save the drafted design or plan to disk, which approves a draft that waits (`plan`, `ship` and `auto` do it for you) |
 | `/gps plan` | Save the grill if pending, then draft tickets with model and effort hints |
 | `/gps ship [N] [--inline\|--delegate] [--headless] [--auth <subscription\|api-key>]` | Save the plan if pending, then implement every remaining ticket and chain `/gps finish` (or only ticket N); [headless](SHIP.md#headless-ship-opt-in) only on request |
 | `/gps finish [--review]` | Close the session: changelog fragment, INDEX.md, PR; tracked leftovers require a scoped commit first (`--review`: a read-only review of the whole branch before the PR) |
@@ -36,7 +36,7 @@ In Codex, type `$gps` and `$idea` instead of `/gps` and `/idea`.
 /gps status                                # "dark mode — ship · 1/3 done; next 02 persist" + Next: line
 /gps clean 2026-08-01__old-spike           # dry run first, deletes only after your yes
 /gps config --rescan                       # after adding a github.com origin or running gh auth login
-/gps write                                 # save the agreed design now, without starting the plan
+/gps write                                 # save the waiting design now, without starting the plan
 /gps plan                                  # drafts the tickets, then stops: /gps ship is the go-ahead
 /gps ship 3                                # implement only ticket 3
 /gps finish                                # for an issue session it asks "Close issue #N as well?"

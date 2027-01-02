@@ -209,7 +209,8 @@ main({
     lines.push('');
     if (recall) lines.push(recall);
     lines.push(`Next: run the grill${options.issue ? ', framed as a report (problem, reproduction, expected result)' : ''}. `
-      + `Once the design is approved, /gps plan (or /gps write) saves it to ${resumePath}${issueNote}.`);
+      + `Then write the draft (write-prepare.js) and check it (write-apply.js --check), which prints the approval question when one is needed. `
+      + `Saving the draft writes ${resumePath}${issueNote}.`);
 
     return {
       text: lines.join('\n'),
