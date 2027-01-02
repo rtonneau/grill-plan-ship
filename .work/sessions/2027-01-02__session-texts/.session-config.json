@@ -76,6 +76,30 @@
         "ticket": "01-check-and-guard-a-draft",
         "commit": "7b98277"
       }
+    },
+    {
+      "at": "2027-01-02T11:08:15.236Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-session-texts-command.md",
+        "03-implement/02-session-texts-command/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-session-texts-command"
+      }
+    },
+    {
+      "at": "2027-01-02T11:13:44.919Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-session-texts-command/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-session-texts-command",
+        "commit": "1210c73"
+      }
     }
   ],
   "start_commit": "ad59e0ee322ed368d0d3b9d7882d30a6dc56de0f",
