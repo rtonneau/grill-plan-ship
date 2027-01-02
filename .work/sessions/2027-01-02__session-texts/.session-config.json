@@ -100,6 +100,41 @@
         "ticket": "02-session-texts-command",
         "commit": "1210c73"
       }
+    },
+    {
+      "at": "2027-01-02T11:13:45.905Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-draft-before-approval.md",
+        "03-implement/03-draft-before-approval/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-draft-before-approval"
+      }
+    },
+    {
+      "at": "2027-01-02T11:15:01.451Z",
+      "event": "auto_started",
+      "phase": "ship",
+      "detail": {
+        "target": "finish",
+        "steps": "ship → finish",
+        "shipMode": "delegate",
+        "review": true
+      }
+    },
+    {
+      "at": "2027-01-02T11:45:32.199Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/03-draft-before-approval/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-draft-before-approval",
+        "commit": "9f2669b"
+      }
     }
   ],
   "start_commit": "ad59e0ee322ed368d0d3b9d7882d30a6dc56de0f",
