@@ -10,6 +10,7 @@ const {
   expectedHeadings,
   expectedFields,
   validatePayload,
+  validateSpecPayload,
   phaseFilePath,
   loadPhaseFile,
   renderPhaseFile,
@@ -214,6 +215,17 @@ assert.deepStrictEqual(parsePayload('﻿## Strategy\nx\n').sections, [{ heading:
     { expectedHeadings: ['Strategy'], phase: 'grill', isUnfilled: legacyUnfilled }
   );
   assert.ok(modern.every((e) => !/template version 2/.test(e)), modern);
+}
+
+// An incomplete draft renders without the missing section, never as "undefined".
+assert.strictEqual(
+  renderPhaseFile('# T\n\n## A\n\n<!-- gps:fill a -->\n\n## B\n\n<!-- gps:fill b -->\n', [{ heading: 'B', body: 'b' }]),
+  '# T\n\n## B\n\nb\n'
+);
+
+// Only the word Small leaves out the spec: a longer word is not Small.
+for (const [size, count] of [['Small', 0], ['small (one file)', 0], ['Small-medium', 1], ['Standard', 1], [undefined, 1]]) {
+  assert.strictEqual(validateSpecPayload({ fields: { Size: size }, specs: [] }, { living: [], isUnfilled: () => false }).length, count, String(size));
 }
 
 // renderTicket

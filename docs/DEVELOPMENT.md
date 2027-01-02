@@ -53,7 +53,7 @@ Every script in `skills/gps/scripts/` follows the same rules (see `scripts/lib/c
 | `config.js` | show or `--rescan [--apply]` the GitHub flag |
 | `set-current.js` | switch the current session (only after the user confirms) |
 | `write-prepare.js` | name the pending phase and print the payload skeleton to fill |
-| `write-apply.js` | validate the payload and write resume.md or plan.md + tickets (creates the branch / files the issue on GitHub) |
+| `write-apply.js` | validate the payload and write resume.md or plan.md + tickets (creates the branch / files the issue on GitHub); `--check` only checks it and prints its fingerprint and the approval question, `--draft <fingerprint>` refuses a changed draft |
 | `plan.js` | start the plan phase |
 | `ticket-queue.js` | the tickets, their state, and model and effort hints; checks a headless opt-in before any ticket starts |
 | `ticket-start.js` | prepare a ticket's workspace (next pending one by default); `--mode` records the ship mode |

@@ -123,8 +123,12 @@ fs.rmSync(project, { recursive: true, force: true });
   // No match on main (only a finished session records it).
   assert.strictEqual(resolveCurrentPointer(dir).problem, 'no-pointer');
   assert.ok(!fs.existsSync(pointerFile));
-  // One match: restored and written.
+  // One match: read-only returns it and writes nothing.
   make('2026-11-20__owner', { git: { branch: 'main' } });
+  assert.deepStrictEqual(resolveCurrentPointer(dir, { readOnly: true }), { sessionId: '2026-11-20__owner', problem: null });
+  assert.strictEqual(resolveSession(root, { readOnly: true }).sessionId, '2026-11-20__owner');
+  assert.ok(!fs.existsSync(pointerFile));
+  // Otherwise it is restored and written.
   assert.deepStrictEqual(resolveCurrentPointer(dir), { sessionId: '2026-11-20__owner', problem: null });
   assert.strictEqual(fs.readFileSync(pointerFile, 'utf-8'), '2026-11-20__owner');
   // A finished pointer is never replaced.

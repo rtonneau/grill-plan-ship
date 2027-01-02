@@ -144,6 +144,23 @@ function copyFixture(key, prefix, build) {
   return { ...fixture, root };
 }
 
+// Everything a read-only script must leave alone: each file with its content
+// (outside .git), the refs, HEAD and the index, as one comparable object.
+function snapshot(root) {
+  const files = {};
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.name === '.git') continue;
+      if (entry.isDirectory()) walk(full);
+      else files[path.relative(root, full)] = fs.readFileSync(full, 'utf-8');
+    }
+  };
+  walk(root);
+  if (!fs.existsSync(path.join(root, '.git'))) return { files };
+  return { files, refs: git(root, 'for-each-ref'), head: fs.readFileSync(path.join(root, '.git', 'HEAD'), 'utf-8'), status: git(root, 'status', '--porcelain') };
+}
+
 function done(name) {
   console.log(`${name}: all assertions passed`);
 }
@@ -151,5 +168,5 @@ function done(name) {
 module.exports = {
   SCRIPTS, SKILL_DIR, tempProject, run, ok, json, assertFails, git, gitProject,
   sessionsDir, currentSession, sessionDir, configPath, readConfig, history,
-  fillSkeleton, writeGrill, planPayload, writePlan, shipReady, fillLog, completeTicket, copyFixture, done,
+  fillSkeleton, writeGrill, planPayload, writePlan, shipReady, fillLog, completeTicket, copyFixture, snapshot, done,
 };
