@@ -46,6 +46,7 @@ Each row answers: what problem it solved, whether that problem remains, and the 
 | Grill and plan as mandatory phases | Under-specified work | Only for non-trivial work | SIMPLIFY: three sizes |
 | Router and references | Progressive disclosure | Yes | SIMPLIFY: 21–34% fewer bytes per flow |
 | `status.js --json`, `help.js --json` | Outside tools (gps-dashboard) reading state and queueing commands | Yes | KEEP as a versioned contract: [STATUS-JSON.md](STATUS-JSON.md), decision 0018 |
+| `session-texts.js --json` | Outside tools showing a design or plan, also as a draft that waits for approval | Yes | KEEP as a versioned contract of its own: [SESSION-TEXTS.md](SESSION-TEXTS.md), decision 0029 |
 | `spec.js`, `.work/specs/` | Living requirements (OpenSpec syntax), delta merged at finish, coverage refusal | Opt-in | KEEP: [decision 0023](decisions/0023-living-specs-in-work-dir.md) |
 | `/gps auto` | Unattended runs | Yes, smaller | SIMPLIFY: no questions in the route |
 | `idea` skill | Backlog separate from sessions | Yes | KEEP independent; SIMPLIFY its grill and question rule |

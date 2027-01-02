@@ -32,6 +32,7 @@ docs/COMPATIBILITY.md      host capabilities and test evidence
 docs/decisions/            why gps works the way it does (e.g. effort hints stop at xhigh)
 docs/WORK-DIR.md           what other skills may do in .work/ (gps owns its sessions and config)
 docs/STATUS-JSON.md        the versioned JSON outside tools read (status.js --json, help.js --json)
+docs/SESSION-TEXTS.md      the versioned JSON with a session's design, plan and drafts (session-texts.js --json)
 tests/                     one test per script (tests/lib/: one per lib), e2e and GitHub-flow tests; tests/live/: by-hand checks
 ```
 
@@ -48,6 +49,7 @@ Every script in `skills/gps/scripts/` follows the same rules (see `scripts/lib/c
 |---|---|
 | `start.js` | create a session (`--issue` for a report) and consume a matching scout seed |
 | `status.js` | the status report |
+| `session-texts.js` | the current session's design, spec changes, plan and tickets as text, and the draft that waits for approval |
 | `clean.js` | list, `--dry-run` or `--delete` sessions and seeds |
 | `init.js` | check the project's setup, or `--apply [--unignore-work]` it and commit it |
 | `config.js` | show or `--rescan [--apply]` the GitHub flag |

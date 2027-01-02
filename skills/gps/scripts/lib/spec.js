@@ -267,6 +267,16 @@ function mergeDelta(livingSpec, delta) {
   return { ...base, purpose: delta.purpose || base.purpose, requirements };
 }
 
+// A requirement's markdown without its heading: the text, then its scenarios.
+function requirementText(req) {
+  const out = req.text ? [req.text] : [];
+  for (const scenario of req.scenarios) {
+    out.push(`#### Scenario: ${scenario.name}`);
+    if (scenario.steps.length > 0) out.push(scenario.steps.map((s) => `- ${s}`).join('\n'));
+  }
+  return out.join('\n\n');
+}
+
 // Canonical markdown: one blank line between blocks, one final newline.
 function renderSpec(spec) {
   const out = [`# ${spec.title}`];
@@ -274,11 +284,8 @@ function renderSpec(spec) {
   if (spec.requirements.length > 0) out.push('## Requirements');
   for (const req of spec.requirements) {
     out.push(`### Requirement: ${req.name}`);
-    if (req.text) out.push(req.text);
-    for (const scenario of req.scenarios) {
-      out.push(`#### Scenario: ${scenario.name}`);
-      if (scenario.steps.length > 0) out.push(scenario.steps.map((s) => `- ${s}`).join('\n'));
-    }
+    const text = requirementText(req);
+    if (text) out.push(text);
   }
   return `${out.join('\n\n')}\n`;
 }
@@ -332,5 +339,5 @@ function planMerge(livings, deltas) {
 }
 
 module.exports = {
-  parseSpec, parseDelta, validateSpec, validateDelta, mergeDelta, renderSpec, deltaCounts, describeCounts, planMerge,
+  parseSpec, parseDelta, validateSpec, validateDelta, mergeDelta, requirementText, renderSpec, deltaCounts, describeCounts, planMerge,
 };

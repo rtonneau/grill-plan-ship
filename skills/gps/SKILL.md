@@ -19,6 +19,7 @@ allowed-tools:
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/plan.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/release.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/scout-merge.js *)
+  - Bash(node ${CLAUDE_SKILL_DIR}/scripts/session-texts.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/set-current.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/spec.js *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/start.js *)

@@ -18,9 +18,10 @@ function gpsVersion(manifestPath = PLUGIN_MANIFEST) {
   return manifest && typeof manifest.version === 'string' ? manifest.version : null;
 }
 
-// The two fields every gps JSON contract starts with.
-function contractHeader() {
-  return { schemaVersion: SCHEMA_VERSION, gpsVersion: gpsVersion() };
+// The two fields every gps JSON contract starts with. A contract with its own
+// number (docs/SESSION-TEXTS.md) passes it.
+function contractHeader(schemaVersion = SCHEMA_VERSION) {
+  return { schemaVersion, gpsVersion: gpsVersion() };
 }
 
 module.exports = { SCHEMA_VERSION, PLUGIN_MANIFEST, gpsVersion, contractHeader };

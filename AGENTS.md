@@ -21,6 +21,7 @@ skills/idea/              Idea backlog skill, same shape, independent (decision 
 docs/decisions/NNNN-*.md  design decisions with their reasons
 docs/WORK-DIR.md          contract for other skills sharing .work/ (names every GPS_WORK_PATHS entry)
 docs/STATUS-JSON.md       versioned contract of status.js --json and help.js --json (renaming or removing a field bumps schemaVersion)
+docs/SESSION-TEXTS.md     versioned contract of session-texts.js --json, with its own schemaVersion
 tests/                    <script>.test.js per script, lib/<lib>.test.js per lib, e2e, adaptive-flow, github-flow, skill
 ```
 
